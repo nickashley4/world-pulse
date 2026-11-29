@@ -1,7 +1,6 @@
 {
  "polls": {
-  "basketball": "2026-11-23T08:00Z",
-  "football": "2026-11-22T08:00Z"
+  "basketball": "2026-11-23T08:00Z"
  },
  "states": {
   "BYU Cougars": "UT",
@@ -63,8 +62,7 @@
    "location": "Alabama",
    "name": "Crimson Tide",
    "ranks": {
-    "basketball": 15,
-    "football": 6
+    "basketball": 15
    },
    "state": "AL"
   },
@@ -73,8 +71,7 @@
    "location": "Arizona",
    "name": "Wildcats",
    "ranks": {
-    "basketball": 8,
-    "football": 16
+    "basketball": 8
    },
    "state": "AZ"
   },
@@ -83,19 +80,9 @@
    "location": "BYU",
    "name": "Cougars",
    "ranks": {
-    "basketball": 19,
-    "football": 11
+    "basketball": 19
    },
    "state": "UT"
-  },
-  {
-   "dn": "Boise State Broncos",
-   "location": "Boise State",
-   "name": "Broncos",
-   "ranks": {
-    "football": 22
-   },
-   "state": "ID"
   },
   {
    "dn": "Duke Blue Devils",
@@ -111,36 +98,16 @@
    "location": "Florida",
    "name": "Gators",
    "ranks": {
-    "basketball": 3,
-    "football": 20
+    "basketball": 3
    },
    "state": "FL"
-  },
-  {
-   "dn": "Georgia Bulldogs",
-   "location": "Georgia",
-   "name": "Bulldogs",
-   "ranks": {
-    "football": 1
-   },
-   "state": "GA"
-  },
-  {
-   "dn": "Gonzaga Bulldogs",
-   "location": "Gonzaga",
-   "name": "Bulldogs",
-   "ranks": {
-    "basketball": 22
-   },
-   "state": "WA"
   },
   {
    "dn": "Houston Cougars",
    "location": "Houston",
    "name": "Cougars",
    "ranks": {
-    "basketball": 1,
-    "football": 17
+    "basketball": 1
    },
    "state": "TX"
   },
@@ -158,19 +125,9 @@
    "location": "Indiana",
    "name": "Hoosiers",
    "ranks": {
-    "basketball": 23,
-    "football": 12
+    "basketball": 23
    },
    "state": "IN"
-  },
-  {
-   "dn": "Iowa Hawkeyes",
-   "location": "Iowa",
-   "name": "Hawkeyes",
-   "ranks": {
-    "football": 13
-   },
-   "state": "IA"
   },
   {
    "dn": "Kansas Jayhawks",
@@ -191,21 +148,11 @@
    "state": "LA"
   },
   {
-   "dn": "Liberty Flames",
-   "location": "Liberty",
-   "name": "Flames",
-   "ranks": {
-    "football": 21
-   },
-   "state": "VA"
-  },
-  {
    "dn": "Louisville Cardinals",
    "location": "Louisville",
    "name": "Cardinals",
    "ranks": {
-    "basketball": 25,
-    "football": 18
+    "basketball": 25
    },
    "state": "KY"
   },
@@ -223,8 +170,7 @@
    "location": "Miami",
    "name": "Hurricanes",
    "ranks": {
-    "basketball": 17,
-    "football": 4
+    "basketball": 17
    },
    "state": "FL"
   },
@@ -238,15 +184,6 @@
    "state": "MI"
   },
   {
-   "dn": "Missouri Tigers",
-   "location": "Missouri",
-   "name": "Tigers",
-   "ranks": {
-    "football": 24
-   },
-   "state": "MO"
-  },
-  {
    "dn": "Nebraska Cornhuskers",
    "location": "Nebraska",
    "name": "Cornhuskers",
@@ -256,66 +193,11 @@
    "state": "NE"
   },
   {
-   "dn": "Notre Dame Fighting Irish",
-   "location": "Notre Dame",
-   "name": "Fighting Irish",
-   "ranks": {
-    "football": 3
-   },
-   "state": "IN"
-  },
-  {
-   "dn": "Ohio State Buckeyes",
-   "location": "Ohio State",
-   "name": "Buckeyes",
-   "ranks": {
-    "football": 25
-   },
-   "state": "OH"
-  },
-  {
-   "dn": "Oklahoma Sooners",
-   "location": "Oklahoma",
-   "name": "Sooners",
-   "ranks": {
-    "football": 19
-   },
-   "state": "OK"
-  },
-  {
-   "dn": "Ole Miss Rebels",
-   "location": "Ole Miss",
-   "name": "Rebels",
-   "ranks": {
-    "football": 23
-   },
-   "state": "MS"
-  },
-  {
-   "dn": "Oregon Ducks",
-   "location": "Oregon",
-   "name": "Ducks",
-   "ranks": {
-    "football": 14
-   },
-   "state": "OR"
-  },
-  {
-   "dn": "St. John's Red Storm",
-   "location": "St. John's",
-   "name": "Red Storm",
-   "ranks": {
-    "basketball": 13
-   },
-   "state": "NY"
-  },
-  {
    "dn": "Tennessee Volunteers",
    "location": "Tennessee",
    "name": "Volunteers",
    "ranks": {
-    "basketball": 9,
-    "football": 7
+    "basketball": 9
    },
    "state": "TN"
   },
@@ -324,8 +206,7 @@
    "location": "Texas",
    "name": "Longhorns",
    "ranks": {
-    "basketball": 7,
-    "football": 5
+    "basketball": 7
    },
    "state": "TX"
   },
@@ -334,8 +215,7 @@
    "location": "Texas Tech",
    "name": "Red Raiders",
    "ranks": {
-    "basketball": 5,
-    "football": 9
+    "basketball": 5
    },
    "state": "TX"
   },
@@ -344,8 +224,7 @@
    "location": "UCLA",
    "name": "Bruins",
    "ranks": {
-    "basketball": 6,
-    "football": 10
+    "basketball": 6
    },
    "state": "CA"
   },
@@ -363,19 +242,9 @@
    "location": "USC",
    "name": "Trojans",
    "ranks": {
-    "basketball": 18,
-    "football": 15
+    "basketball": 18
    },
    "state": "CA"
-  },
-  {
-   "dn": "Utah Utes",
-   "location": "Utah",
-   "name": "Utes",
-   "ranks": {
-    "football": 2
-   },
-   "state": "UT"
   },
   {
    "dn": "Vanderbilt Commodores",
@@ -396,13 +265,22 @@
    "state": "VA"
   },
   {
-   "dn": "Wake Forest Demon Deacons",
-   "location": "Wake Forest",
-   "name": "Demon Deacons",
+   "dn": "Gonzaga Bulldogs",
+   "location": "Gonzaga",
+   "name": "Bulldogs",
    "ranks": {
-    "football": 8
+    "basketball": 22
    },
-   "state": "NC"
+   "state": "WA"
+  },
+  {
+   "dn": "St. John's Red Storm",
+   "location": "St. John's",
+   "name": "Red Storm",
+   "ranks": {
+    "basketball": 13
+   },
+   "state": "NY"
   }
  ]
 }
