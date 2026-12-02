@@ -1,7 +1,7 @@
 {
  "polls": {
-  "football": "2026-11-29T08:00Z",
-  "basketball": "2026-11-30T08:00Z"
+  "basketball": "2026-11-30T08:00Z",
+  "football": "2026-11-29T08:00Z"
  },
  "states": {
   "BYU Cougars": "UT",
@@ -65,8 +65,8 @@
    "location": "Alabama",
    "name": "Crimson Tide",
    "ranks": {
-    "football": 13,
-    "basketball": 24
+    "basketball": 24,
+    "football": 13
    },
    "state": "AL"
   },
@@ -75,8 +75,8 @@
    "location": "Arizona",
    "name": "Wildcats",
    "ranks": {
-    "football": 14,
-    "basketball": 6
+    "basketball": 6,
+    "football": 14
    },
    "state": "AZ"
   },
@@ -94,8 +94,8 @@
    "location": "BYU",
    "name": "Cougars",
    "ranks": {
-    "football": 9,
-    "basketball": 21
+    "basketball": 21,
+    "football": 9
    },
    "state": "UT"
   },
@@ -122,8 +122,8 @@
    "location": "Florida",
    "name": "Gators",
    "ranks": {
-    "football": 18,
-    "basketball": 3
+    "basketball": 3,
+    "football": 18
    },
    "state": "FL"
   },
@@ -141,8 +141,8 @@
    "location": "Houston",
    "name": "Cougars",
    "ranks": {
-    "football": 16,
-    "basketball": 1
+    "basketball": 1,
+    "football": 16
    },
    "state": "TX"
   },
@@ -160,8 +160,8 @@
    "location": "Indiana",
    "name": "Hoosiers",
    "ranks": {
-    "football": 10,
-    "basketball": 19
+    "basketball": 19,
+    "football": 10
    },
    "state": "IN"
   },
@@ -215,8 +215,8 @@
    "location": "Miami",
    "name": "Hurricanes",
    "ranks": {
-    "football": 4,
-    "basketball": 20
+    "basketball": 20,
+    "football": 4
    },
    "state": "FL"
   },
@@ -270,8 +270,8 @@
    "location": "Ole Miss",
    "name": "Rebels",
    "ranks": {
-    "football": 24,
-    "basketball": 23
+    "basketball": 23,
+    "football": 24
    },
    "state": "MS"
   },
@@ -294,12 +294,21 @@
    "state": "PA"
   },
   {
+   "dn": "St. John's Red Storm",
+   "location": "St. John's",
+   "name": "Red Storm",
+   "ranks": {
+    "basketball": 15
+   },
+   "state": "NY"
+  },
+  {
    "dn": "Tennessee Volunteers",
    "location": "Tennessee",
    "name": "Volunteers",
    "ranks": {
-    "football": 6,
-    "basketball": 11
+    "basketball": 11,
+    "football": 6
    },
    "state": "TN"
   },
@@ -308,8 +317,8 @@
    "location": "Texas",
    "name": "Longhorns",
    "ranks": {
-    "football": 5,
-    "basketball": 5
+    "basketball": 5,
+    "football": 5
    },
    "state": "TX"
   },
@@ -318,8 +327,8 @@
    "location": "Texas Tech",
    "name": "Red Raiders",
    "ranks": {
-    "football": 8,
-    "basketball": 9
+    "basketball": 9,
+    "football": 8
    },
    "state": "TX"
   },
@@ -328,8 +337,8 @@
    "location": "UCLA",
    "name": "Bruins",
    "ranks": {
-    "football": 15,
-    "basketball": 14
+    "basketball": 14,
+    "football": 15
    },
    "state": "CA"
   },
@@ -347,8 +356,8 @@
    "location": "USC",
    "name": "Trojans",
    "ranks": {
-    "football": 12,
-    "basketball": 22
+    "basketball": 22,
+    "football": 12
    },
    "state": "CA"
   },
@@ -396,15 +405,6 @@
     "football": 19
    },
    "state": "WA"
-  },
-  {
-   "dn": "St. John's Red Storm",
-   "location": "St. John's",
-   "name": "Red Storm",
-   "ranks": {
-    "basketball": 15
-   },
-   "state": "NY"
   }
  ]
 }
