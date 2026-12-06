@@ -1,7 +1,7 @@
 {
  "polls": {
   "basketball": "2026-11-30T08:00Z",
-  "football": "2026-11-29T08:00Z"
+  "football": "2026-12-06T08:00Z"
  },
  "states": {
   "BYU Cougars": "UT",
@@ -85,7 +85,7 @@
    "location": "Auburn",
    "name": "Tigers",
    "ranks": {
-    "football": 25
+    "football": 23
    },
    "state": "AL"
   },
@@ -95,7 +95,7 @@
    "name": "Cougars",
    "ranks": {
     "basketball": 21,
-    "football": 9
+    "football": 10
    },
    "state": "UT"
   },
@@ -104,7 +104,7 @@
    "location": "Boise State",
    "name": "Broncos",
    "ranks": {
-    "football": 23
+    "football": 21
    },
    "state": "ID"
   },
@@ -161,7 +161,7 @@
    "name": "Hoosiers",
    "ranks": {
     "basketball": 19,
-    "football": 10
+    "football": 8
    },
    "state": "IN"
   },
@@ -193,15 +193,6 @@
    "state": "LA"
   },
   {
-   "dn": "Liberty Flames",
-   "location": "Liberty",
-   "name": "Flames",
-   "ranks": {
-    "football": 22
-   },
-   "state": "VA"
-  },
-  {
    "dn": "Louisville Cardinals",
    "location": "Louisville",
    "name": "Cardinals",
@@ -216,7 +207,7 @@
    "name": "Hurricanes",
    "ranks": {
     "basketball": 20,
-    "football": 4
+    "football": 6
    },
    "state": "FL"
   },
@@ -239,6 +230,15 @@
    "state": "NE"
   },
   {
+   "dn": "New Mexico Lobos",
+   "location": "New Mexico",
+   "name": "Lobos",
+   "ranks": {
+    "football": 25
+   },
+   "state": "NM"
+  },
+  {
    "dn": "Notre Dame Fighting Irish",
    "location": "Notre Dame",
    "name": "Fighting Irish",
@@ -252,7 +252,7 @@
    "location": "Ohio State",
    "name": "Buckeyes",
    "ranks": {
-    "football": 20
+    "football": 22
    },
    "state": "OH"
   },
@@ -280,7 +280,7 @@
    "location": "Oregon",
    "name": "Ducks",
    "ranks": {
-    "football": 21
+    "football": 20
    },
    "state": "OR"
   },
@@ -308,7 +308,7 @@
    "name": "Volunteers",
    "ranks": {
     "basketball": 11,
-    "football": 6
+    "football": 7
    },
    "state": "TN"
   },
@@ -328,7 +328,7 @@
    "name": "Red Raiders",
    "ranks": {
     "basketball": 9,
-    "football": 8
+    "football": 9
    },
    "state": "TX"
   },
@@ -393,7 +393,7 @@
    "location": "Wake Forest",
    "name": "Demon Deacons",
    "ranks": {
-    "football": 7
+    "football": 4
    },
    "state": "NC"
   },
