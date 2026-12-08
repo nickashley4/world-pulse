@@ -1,6 +1,6 @@
 {
  "polls": {
-  "basketball": "2026-11-30T08:00Z",
+  "basketball": "2026-12-07T08:00Z",
   "football": "2026-12-06T08:00Z"
  },
  "states": {
@@ -57,7 +57,8 @@
   "Memphis Tigers": "TN",
   "Liberty Flames": "VA",
   "Washington Huskies": "WA",
-  "Auburn Tigers": "AL"
+  "Auburn Tigers": "AL",
+  "Utah State Aggies": "UT"
  },
  "ranked": [
   {
@@ -65,7 +66,6 @@
    "location": "Alabama",
    "name": "Crimson Tide",
    "ranks": {
-    "basketball": 24,
     "football": 13
    },
    "state": "AL"
@@ -75,7 +75,7 @@
    "location": "Arizona",
    "name": "Wildcats",
    "ranks": {
-    "basketball": 6,
+    "basketball": 13,
     "football": 14
    },
    "state": "AZ"
@@ -94,7 +94,7 @@
    "location": "BYU",
    "name": "Cougars",
    "ranks": {
-    "basketball": 21,
+    "basketball": 19,
     "football": 10
    },
    "state": "UT"
@@ -113,7 +113,7 @@
    "location": "Duke",
    "name": "Blue Devils",
    "ranks": {
-    "basketball": 13
+    "basketball": 6
    },
    "state": "NC"
   },
@@ -122,7 +122,7 @@
    "location": "Florida",
    "name": "Gators",
    "ranks": {
-    "basketball": 3,
+    "basketball": 9,
     "football": 18
    },
    "state": "FL"
@@ -151,7 +151,7 @@
    "location": "Illinois",
    "name": "Fighting Illini",
    "ranks": {
-    "basketball": 4
+    "basketball": 2
    },
    "state": "IL"
   },
@@ -160,7 +160,7 @@
    "location": "Indiana",
    "name": "Hoosiers",
    "ranks": {
-    "basketball": 19,
+    "basketball": 15,
     "football": 8
    },
    "state": "IN"
@@ -179,7 +179,7 @@
    "location": "Kansas",
    "name": "Jayhawks",
    "ranks": {
-    "basketball": 10
+    "basketball": 5
    },
    "state": "KS"
   },
@@ -188,7 +188,7 @@
    "location": "LSU",
    "name": "Tigers",
    "ranks": {
-    "basketball": 17
+    "basketball": 14
    },
    "state": "LA"
   },
@@ -197,7 +197,7 @@
    "location": "Louisville",
    "name": "Cardinals",
    "ranks": {
-    "basketball": 7
+    "basketball": 18
    },
    "state": "KY"
   },
@@ -206,7 +206,7 @@
    "location": "Miami",
    "name": "Hurricanes",
    "ranks": {
-    "basketball": 20,
+    "basketball": 16,
     "football": 6
    },
    "state": "FL"
@@ -216,7 +216,7 @@
    "location": "Michigan State",
    "name": "Spartans",
    "ranks": {
-    "basketball": 8
+    "basketball": 4
    },
    "state": "MI"
   },
@@ -225,7 +225,7 @@
    "location": "Nebraska",
    "name": "Cornhuskers",
    "ranks": {
-    "basketball": 18
+    "basketball": 24
    },
    "state": "NE"
   },
@@ -270,7 +270,7 @@
    "location": "Ole Miss",
    "name": "Rebels",
    "ranks": {
-    "basketball": 23,
+    "basketball": 21,
     "football": 24
    },
    "state": "MS"
@@ -289,7 +289,7 @@
    "location": "Pittsburgh",
    "name": "Panthers",
    "ranks": {
-    "basketball": 25
+    "basketball": 23
    },
    "state": "PA"
   },
@@ -298,7 +298,7 @@
    "location": "St. John's",
    "name": "Red Storm",
    "ranks": {
-    "basketball": 15
+    "basketball": 7
    },
    "state": "NY"
   },
@@ -307,7 +307,7 @@
    "location": "Tennessee",
    "name": "Volunteers",
    "ranks": {
-    "basketball": 11,
+    "basketball": 17,
     "football": 7
    },
    "state": "TN"
@@ -317,7 +317,7 @@
    "location": "Texas",
    "name": "Longhorns",
    "ranks": {
-    "basketball": 5,
+    "basketball": 3,
     "football": 5
    },
    "state": "TX"
@@ -327,7 +327,7 @@
    "location": "Texas Tech",
    "name": "Red Raiders",
    "ranks": {
-    "basketball": 9,
+    "basketball": 8,
     "football": 9
    },
    "state": "TX"
@@ -337,7 +337,7 @@
    "location": "UCLA",
    "name": "Bruins",
    "ranks": {
-    "basketball": 14,
+    "basketball": 12,
     "football": 15
    },
    "state": "CA"
@@ -347,7 +347,7 @@
    "location": "UConn",
    "name": "Huskies",
    "ranks": {
-    "basketball": 16
+    "basketball": 20
    },
    "state": "CT"
   },
@@ -360,6 +360,15 @@
     "football": 12
    },
    "state": "CA"
+  },
+  {
+   "dn": "Utah State Aggies",
+   "location": "Utah State",
+   "name": "Aggies",
+   "ranks": {
+    "basketball": 25
+   },
+   "state": "UT"
   },
   {
    "dn": "Utah Utes",
@@ -375,7 +384,7 @@
    "location": "Vanderbilt",
    "name": "Commodores",
    "ranks": {
-    "basketball": 12
+    "basketball": 10
    },
    "state": "TN"
   },
@@ -384,7 +393,7 @@
    "location": "Virginia",
    "name": "Cavaliers",
    "ranks": {
-    "basketball": 2
+    "basketball": 11
    },
    "state": "VA"
   },
