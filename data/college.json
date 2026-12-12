@@ -1,7 +1,7 @@
 {
  "polls": {
-  "football": "2026-12-06T08:00Z",
-  "basketball": "2026-12-07T08:00Z"
+  "basketball": "2026-12-07T08:00Z",
+  "football": "2026-12-06T08:00Z"
  },
  "states": {
   "BYU Cougars": "UT",
@@ -75,8 +75,8 @@
    "location": "Arizona",
    "name": "Wildcats",
    "ranks": {
-    "football": 14,
-    "basketball": 13
+    "basketball": 13,
+    "football": 14
    },
    "state": "AZ"
   },
@@ -94,8 +94,8 @@
    "location": "BYU",
    "name": "Cougars",
    "ranks": {
-    "football": 10,
-    "basketball": 19
+    "basketball": 19,
+    "football": 10
    },
    "state": "UT"
   },
@@ -122,8 +122,8 @@
    "location": "Florida",
    "name": "Gators",
    "ranks": {
-    "football": 18,
-    "basketball": 9
+    "basketball": 9,
+    "football": 18
    },
    "state": "FL"
   },
@@ -141,8 +141,8 @@
    "location": "Houston",
    "name": "Cougars",
    "ranks": {
-    "football": 16,
-    "basketball": 1
+    "basketball": 1,
+    "football": 16
    },
    "state": "TX"
   },
@@ -160,8 +160,8 @@
    "location": "Indiana",
    "name": "Hoosiers",
    "ranks": {
-    "football": 8,
-    "basketball": 15
+    "basketball": 15,
+    "football": 8
    },
    "state": "IN"
   },
@@ -206,8 +206,8 @@
    "location": "Miami",
    "name": "Hurricanes",
    "ranks": {
-    "football": 6,
-    "basketball": 16
+    "basketball": 16,
+    "football": 6
    },
    "state": "FL"
   },
@@ -270,8 +270,8 @@
    "location": "Ole Miss",
    "name": "Rebels",
    "ranks": {
-    "football": 24,
-    "basketball": 21
+    "basketball": 21,
+    "football": 24
    },
    "state": "MS"
   },
@@ -294,12 +294,21 @@
    "state": "PA"
   },
   {
+   "dn": "St. John's Red Storm",
+   "location": "St. John's",
+   "name": "Red Storm",
+   "ranks": {
+    "basketball": 7
+   },
+   "state": "NY"
+  },
+  {
    "dn": "Tennessee Volunteers",
    "location": "Tennessee",
    "name": "Volunteers",
    "ranks": {
-    "football": 7,
-    "basketball": 17
+    "basketball": 17,
+    "football": 7
    },
    "state": "TN"
   },
@@ -308,8 +317,8 @@
    "location": "Texas",
    "name": "Longhorns",
    "ranks": {
-    "football": 5,
-    "basketball": 3
+    "basketball": 3,
+    "football": 5
    },
    "state": "TX"
   },
@@ -318,8 +327,8 @@
    "location": "Texas Tech",
    "name": "Red Raiders",
    "ranks": {
-    "football": 9,
-    "basketball": 8
+    "basketball": 8,
+    "football": 9
    },
    "state": "TX"
   },
@@ -328,8 +337,8 @@
    "location": "UCLA",
    "name": "Bruins",
    "ranks": {
-    "football": 15,
-    "basketball": 12
+    "basketball": 12,
+    "football": 15
    },
    "state": "CA"
   },
@@ -347,8 +356,8 @@
    "location": "USC",
    "name": "Trojans",
    "ranks": {
-    "football": 12,
-    "basketball": 22
+    "basketball": 22,
+    "football": 12
    },
    "state": "CA"
   },
@@ -405,15 +414,6 @@
     "football": 19
    },
    "state": "WA"
-  },
-  {
-   "dn": "St. John's Red Storm",
-   "location": "St. John's",
-   "name": "Red Storm",
-   "ranks": {
-    "basketball": 7
-   },
-   "state": "NY"
   }
  ]
 }
