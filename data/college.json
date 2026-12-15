@@ -1,7 +1,7 @@
 {
  "polls": {
   "football": "2026-12-06T08:00Z",
-  "basketball": "2026-12-07T08:00Z"
+  "basketball": "2026-12-14T08:00Z"
  },
  "states": {
   "BYU Cougars": "UT",
@@ -58,7 +58,8 @@
   "Liberty Flames": "VA",
   "Washington Huskies": "WA",
   "Auburn Tigers": "AL",
-  "Utah State Aggies": "UT"
+  "Utah State Aggies": "UT",
+  "West Virginia Mountaineers": "WV"
  },
  "ranked": [
   {
@@ -76,7 +77,7 @@
    "name": "Wildcats",
    "ranks": {
     "football": 14,
-    "basketball": 13
+    "basketball": 11
    },
    "state": "AZ"
   },
@@ -95,7 +96,7 @@
    "name": "Cougars",
    "ranks": {
     "football": 10,
-    "basketball": 19
+    "basketball": 24
    },
    "state": "UT"
   },
@@ -123,7 +124,7 @@
    "name": "Gators",
    "ranks": {
     "football": 18,
-    "basketball": 9
+    "basketball": 7
    },
    "state": "FL"
   },
@@ -142,7 +143,7 @@
    "name": "Cougars",
    "ranks": {
     "football": 16,
-    "basketball": 1
+    "basketball": 3
    },
    "state": "TX"
   },
@@ -151,7 +152,7 @@
    "location": "Illinois",
    "name": "Fighting Illini",
    "ranks": {
-    "basketball": 2
+    "basketball": 1
    },
    "state": "IL"
   },
@@ -161,7 +162,7 @@
    "name": "Hoosiers",
    "ranks": {
     "football": 8,
-    "basketball": 15
+    "basketball": 13
    },
    "state": "IN"
   },
@@ -179,7 +180,7 @@
    "location": "Kansas",
    "name": "Jayhawks",
    "ranks": {
-    "basketball": 5
+    "basketball": 12
    },
    "state": "KS"
   },
@@ -188,18 +189,9 @@
    "location": "LSU",
    "name": "Tigers",
    "ranks": {
-    "basketball": 14
+    "basketball": 5
    },
    "state": "LA"
-  },
-  {
-   "dn": "Louisville Cardinals",
-   "location": "Louisville",
-   "name": "Cardinals",
-   "ranks": {
-    "basketball": 18
-   },
-   "state": "KY"
   },
   {
    "dn": "Miami Hurricanes",
@@ -207,7 +199,7 @@
    "name": "Hurricanes",
    "ranks": {
     "football": 6,
-    "basketball": 16
+    "basketball": 19
    },
    "state": "FL"
   },
@@ -225,7 +217,7 @@
    "location": "Nebraska",
    "name": "Cornhuskers",
    "ranks": {
-    "basketball": 24
+    "basketball": 21
    },
    "state": "NE"
   },
@@ -271,7 +263,7 @@
    "name": "Rebels",
    "ranks": {
     "football": 24,
-    "basketball": 21
+    "basketball": 20
    },
    "state": "MS"
   },
@@ -285,23 +277,23 @@
    "state": "OR"
   },
   {
-   "dn": "Pittsburgh Panthers",
-   "location": "Pittsburgh",
-   "name": "Panthers",
-   "ranks": {
-    "basketball": 23
-   },
-   "state": "PA"
-  },
-  {
    "dn": "Tennessee Volunteers",
    "location": "Tennessee",
    "name": "Volunteers",
    "ranks": {
     "football": 7,
-    "basketball": 17
+    "basketball": 25
    },
    "state": "TN"
+  },
+  {
+   "dn": "Texas A&M Aggies",
+   "location": "Texas A&M",
+   "name": "Aggies",
+   "ranks": {
+    "basketball": 23
+   },
+   "state": "TX"
   },
   {
    "dn": "Texas Longhorns",
@@ -309,7 +301,7 @@
    "name": "Longhorns",
    "ranks": {
     "football": 5,
-    "basketball": 3
+    "basketball": 2
    },
    "state": "TX"
   },
@@ -319,7 +311,7 @@
    "name": "Red Raiders",
    "ranks": {
     "football": 9,
-    "basketball": 8
+    "basketball": 17
    },
    "state": "TX"
   },
@@ -329,7 +321,7 @@
    "name": "Bruins",
    "ranks": {
     "football": 15,
-    "basketball": 12
+    "basketball": 9
    },
    "state": "CA"
   },
@@ -338,7 +330,7 @@
    "location": "UConn",
    "name": "Huskies",
    "ranks": {
-    "basketball": 20
+    "basketball": 16
    },
    "state": "CT"
   },
@@ -348,7 +340,7 @@
    "name": "Trojans",
    "ranks": {
     "football": 12,
-    "basketball": 22
+    "basketball": 15
    },
    "state": "CA"
   },
@@ -357,7 +349,7 @@
    "location": "Utah State",
    "name": "Aggies",
    "ranks": {
-    "basketball": 25
+    "basketball": 18
    },
    "state": "UT"
   },
@@ -375,7 +367,7 @@
    "location": "Vanderbilt",
    "name": "Commodores",
    "ranks": {
-    "basketball": 10
+    "basketball": 8
    },
    "state": "TN"
   },
@@ -384,7 +376,7 @@
    "location": "Virginia",
    "name": "Cavaliers",
    "ranks": {
-    "basketball": 11
+    "basketball": 10
    },
    "state": "VA"
   },
@@ -407,11 +399,20 @@
    "state": "WA"
   },
   {
+   "dn": "West Virginia Mountaineers",
+   "location": "West Virginia",
+   "name": "Mountaineers",
+   "ranks": {
+    "basketball": 22
+   },
+   "state": "WV"
+  },
+  {
    "dn": "St. John's Red Storm",
    "location": "St. John's",
    "name": "Red Storm",
    "ranks": {
-    "basketball": 7
+    "basketball": 14
    },
    "state": "NY"
   }
