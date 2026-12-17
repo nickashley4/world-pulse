@@ -21,16 +21,19 @@
   <meta name="goatcounter" content="worldpulse">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://esm.sh" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8ff26a93ca">
+  <link rel="stylesheet" href="style.css?v=bd9b2d283c">
   <script type="importmap">
   {
     "imports": {
       "three": "https://esm.sh/three@0.186.0",
-      "globe.gl": "https://esm.sh/globe.gl@2.46.2?deps=three@0.186.0",
-      "topojson-client": "https://esm.sh/topojson-client@3.1.0",
-      "satellite.js": "https://esm.sh/satellite.js@7.1.0",
-      "d3-geo": "https://esm.sh/d3-geo@3.1.1"
+      "three/": "https://esm.sh/three@0.186.0/",
+      "globe.gl": "https://esm.sh/globe.gl@2.46.2?bundle&external=three",
+      "topojson-client": "https://esm.sh/topojson-client@3.1.0?bundle",
+      "satellite.js": "https://esm.sh/satellite.js@7.1.0?bundle",
+      "d3-geo": "https://esm.sh/d3-geo@3.1.1?bundle"
     }
   }
   </script>
@@ -56,7 +59,7 @@
   </nav>
 
   <div class="rail">
-    <button id="us-nav" class="us-nav glass" data-place="c:USA" title="National U.S. news (states are on the map)"><span aria-hidden="true">🇺🇸</span> <span class="us-l">U.S. National</span> <b id="us-count"></b></button>
+    <button id="us-nav" class="us-nav glass" data-place="c:USA" title="National U.S. news (states are on the map)"><span aria-hidden="true">🇺🇸</span> <span class="us-l">U.S. National</span><span class="us-s">U.S.</span> <b id="us-count"></b></button>
     <button id="disc-nav" class="us-nav disc-nav glass" data-sp="disc" title="New planets, black holes and other deep-space discoveries (D)"><span aria-hidden="true">🪐</span> Discoveries <b id="disc-count"></b></button>
     <div class="rail-box cats-box glass">
       <button class="rail-toggle" id="cats-btn" aria-expanded="true" aria-controls="cats">Categories<span class="rt-state" id="cats-state"></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -68,7 +71,7 @@
     </div>
   </div>
 
-  <aside id="panel" class="panel glass" aria-label="Stories">
+  <aside id="panel" class="panel glass collapsed" aria-label="Stories">
     <button class="grip" id="grip" aria-label="Expand panel" aria-expanded="false"></button>
     <div class="search"><input id="q" type="search" placeholder="Search stories, places, outlets…" aria-label="Search the past week" autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
     <div id="panel-body" class="panel-body"></div>
@@ -143,6 +146,6 @@
   <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
   <div id="loading" class="loading" role="status"><span class="pulse big" aria-hidden="true"></span><span id="loading-msg">Spinning up the planet…</span></div>
 
-  <script type="module" src="app.js?v=8ff26a93ca"></script>
+  <script type="module" src="app.js?v=bd9b2d283c"></script>
 </body>
 </html>

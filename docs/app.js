@@ -1,7 +1,8 @@
 import Globe from 'globe.gl';
 import * as THREE from 'three';
 import { feature } from 'topojson-client';
-import { createSpace } from './space.js?v=8ff26a93ca';
+import { geoContains, geoEquirectangular, geoPath } from 'd3-geo';
+import { createSpace } from './space.js?v=bd9b2d283c';
 
 const CATS = {
   conflict: { label: 'Conflict', color: '#ff4d5e' },
@@ -55,6 +56,15 @@ function loadPins() {
   } catch { return []; }
 }
 const IMG = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.0/example/img/';
+// Phones and small tablets get 2048px textures: the 4096px ones need ~130 MB of GPU memory,
+// enough for mobile Safari to kill the tab. The screen size doesn't change on rotation.
+const SMALL = Math.min(screen.width, screen.height) < 768;
+const TEX = SMALL
+  ? { day: 'img/earth-day-2k.jpg', night: 'img/earth-night-2k.jpg' }
+  : { day: `${IMG}earth-blue-marble.jpg`, night: `${IMG}earth-night.jpg` };
+// On those screens countries and states are painted into a texture on the globe instead of being
+// ~570 separate 3D shapes (nearly 90% of the draw calls), and pins are merged into one mesh.
+const FLAT = SMALL;
 const WORLD_TOPO = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json';
 const US_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json';
 const EONET = 'https://eonet.gsfc.nasa.gov/api/v3/events?days=8&status=all&category=wildfires,severeStorms,volcanoes';
@@ -120,6 +130,8 @@ function trackVisit(generated) {
   newSince = v.prev && v.prev !== generated ? Date.parse(v.prev) : null;
 }
 const isNew = (s) => newSince != null && s.ts > newSince;
+// Story arcs are left out on phones: each is its own animated 3D tube.
+const EARTH_LAYERS = FLAT ? Object.fromEntries(Object.entries(LAYERS).filter(([k]) => k !== 'arcs')) : LAYERS;
 const DEFAULT_LAYERS = { night: true, glow: true, arcs: true, quakes: true, events: true, upcoming: true, iss: true, launches: true, aurora: true };
 const S = {
   idx: null, day: null, sel: null,
@@ -220,9 +232,11 @@ const toVec = (lat, lng) => {
 function makeMaterial() {
   const loader = new THREE.TextureLoader();
   return new THREE.ShaderMaterial({
+    defines: FLAT ? { OVERLAY: '' } : {},
     uniforms: {
-      dayTex: { value: loader.load(`${IMG}earth-blue-marble.jpg`) },
-      nightTex: { value: loader.load(`${IMG}earth-night.jpg`) },
+      overlayTex: { value: FLAT ? overlayTexture() : null },
+      dayTex: { value: loader.load(TEX.day) },
+      nightTex: { value: loader.load(TEX.night) },
       sunDir: { value: toVec(...sunLatLng()) },
       nightOn: { value: 1 },
     },
@@ -231,6 +245,9 @@ function makeMaterial() {
       void main() { vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       uniform sampler2D dayTex; uniform sampler2D nightTex; uniform vec3 sunDir; uniform float nightOn;
+      #ifdef OVERLAY
+      uniform sampler2D overlayTex;
+      #endif
       varying vec3 vN; varying vec2 vUv;
       void main() {
         float i = dot(normalize(vN), normalize(sunDir));
@@ -240,37 +257,102 @@ function makeMaterial() {
         vec3 col = mix(nightC, dayC, b);
         float rim = clamp(1.0 - abs(i) / 0.14, 0.0, 1.0);
         col += vec3(0.35, 0.16, 0.05) * rim * 0.22 * nightOn;
+        #ifdef OVERLAY
+        vec4 o = texture2D(overlayTex, vUv);
+        col = mix(col, o.rgb, o.a);
+        #endif
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
 }
 
+// ---------- Phone overlay ----------
+const OW = 2048, OH = 1024;
+let overlay, overlayPaths;
+function overlayTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = OW; cv.height = OH;
+  overlay = new THREE.CanvasTexture(cv);
+  overlay.anisotropy = 4;
+  return overlay;
+}
+// Same fills and outlines the 3D shapes get on bigger screens, drawn flat in equirectangular space.
+function paintOverlay() {
+  if (!FLAT) return;
+  if (!overlayPaths) {
+    const path = geoPath(geoEquirectangular().scale(OW / (2 * Math.PI)).translate([OW / 2, OH / 2]));
+    overlayPaths = new Map(polys.map((f) => [f, new Path2D(path(f) || '')]));
+  }
+  const ctx = overlay.image.getContext('2d');
+  ctx.clearRect(0, 0, OW, OH);
+  for (const [f, p] of overlayPaths) { ctx.fillStyle = capColor(f); ctx.fill(p); }
+  ctx.lineJoin = 'round';
+  // Selected and pinned outlines go last so neighbours don't draw over them.
+  const loud = (f) => f.key === S.sel || (S.mode === 'earth' && S.pins.includes(f.key));
+  for (const pass of [false, true]) {
+    for (const [f, p] of overlayPaths) {
+      if (loud(f) !== pass) continue;
+      ctx.lineWidth = pass ? 2.4 : 1.1;
+      ctx.strokeStyle = strokeColor(f);
+      ctx.stroke(p);
+    }
+  }
+  overlay.needsUpdate = true;
+}
+const polyAt = (lat, lng) => polys.find((f) => geoContains(f, [lng, lat]));
+function tapCountry(lat, lng) {
+  const f = polyAt(lat, lng);
+  if (f?.key) { select(f.key); return true; }
+  return false;
+}
+// Phones, Earth mode: merged pins swallow taps in globe.gl, so read taps off the globe surface ourselves.
+function listenForTaps(el) {
+  let down = null;
+  el.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  el.addEventListener('pointerup', (e) => {
+    if (!down || S.mode !== 'earth' || e.target.closest('.up-marker')) return;
+    if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+    const r = el.getBoundingClientRect();
+    const c = world.toGlobeCoords(e.clientX - r.left, e.clientY - r.top);
+    if (!c || tapCountry(c.lat, c.lng)) return;
+    waterClick();
+  });
+}
+function waterClick() {
+  if (S.mode !== 'earth' || (!S.sel && !S.hits)) return;
+  if (S.hits) clearSearch();
+  overview();
+}
+const strokeColor = (f) => (f.key === S.sel ? 'rgba(255,255,255,0.9)' : S.mode === 'earth' && S.pins.includes(f.key) ? 'rgba(255,210,122,0.8)' : f.isState ? 'rgba(170,205,255,0.22)' : 'rgba(170,205,255,0.32)');
+
 // ---------- Globe ----------
 function initGlobe() {
   material = makeMaterial();
-  world = new Globe($('#globe'), { rendererConfig: { antialias: true } })
+  // Sharp screens (2x and up) don't need antialiasing, and drawing every device pixel on a 3x phone
+  // is 9x the work for little visible gain, so cap the pixel ratio.
+  world = new Globe($('#globe'), { rendererConfig: { antialias: devicePixelRatio < 2 } })
     .width(innerWidth).height(innerHeight)
     .backgroundColor('#02040a')
-    .backgroundImageUrl(`${IMG}night-sky.png`)
+    .backgroundImageUrl('img/night-sky-2k.jpg')
     .globeMaterial(material)
     .showAtmosphere(true).atmosphereColor('#5aa9ff').atmosphereAltitude(0.18)
-    .polygonsData(polys)
+    .polygonsData(FLAT ? [] : polys)
     .polygonCapColor(capColor)
     .polygonSideColor(() => 'rgba(90,169,255,0.04)')
-    .polygonStrokeColor((f) => (f.key === S.sel ? 'rgba(255,255,255,0.9)' : S.mode === 'earth' && S.pins.includes(f.key) ? 'rgba(255,210,122,0.8)' : f.isState ? 'rgba(170,205,255,0.22)' : 'rgba(170,205,255,0.32)'))
+    .polygonStrokeColor(strokeColor)
     .polygonAltitude(polyAlt)
     .polygonsTransitionDuration(250)
     .polygonLabel(polyLabel)
     .onPolygonHover((f) => { S.hover = f; world.polygonAltitude(polyAlt); $('#globe').style.cursor = f?.key ? 'pointer' : ''; })
     .onPolygonClick((f) => f.key && select(f.key))
     // Clicking open water (anything that isn't a country/state) returns to the overview.
-    .onGlobeClick(() => {
-      if (S.mode !== 'earth' || (!S.sel && !S.hits)) return;
-      if (S.hits) clearSearch();
-      overview();
+    // On phones Earth-mode taps are handled by listenForTaps; in Space mode a tapped country opens.
+    .onGlobeClick(({ lat, lng }) => {
+      if (!FLAT) return waterClick();
+      if (S.mode === 'space') tapCountry(lat, lng);
     })
     .pointLat('lat').pointLng('lng').pointColor('color').pointAltitude('alt').pointRadius('r')
-    .pointsMerge(false).pointsTransitionDuration(500)
+    .pointsMerge(false).pointsTransitionDuration(FLAT ? 0 : 500)
     .pointLabel((d) => d.label ?? polyLabel({ key: d.key }))
     .onPointClick((d) => (d.onClick ? d.onClick() : select(d.key)))
     .ringColor((d) => (t) => `rgba(${d.rgb},${(1 - t) * d.a})`)
@@ -292,8 +374,10 @@ function initGlobe() {
     .htmlAltitude((d) => d.alt ?? 0.02)
     .htmlElement((d) => (d.iss ? SP.issElement() : upMarkerElement(d)));
 
+  world.renderer().setPixelRatio(Math.min(devicePixelRatio, SMALL ? 1.5 : 2));
   world.pointOfView({ lat: 28, lng: -35, altitude: homeAlt() });
   $('#globe canvas')?.setAttribute('aria-hidden', 'true');
+  if (FLAT) listenForTaps($('#globe'));
   const ctr = world.controls();
   ctr.autoRotate = autoRotateEnabled;
   ctr.autoRotateSpeed = 0.35;
@@ -303,7 +387,11 @@ function initGlobe() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => { if (!S.sel && !S.play && autoRotateEnabled) ctr.autoRotate = true; }, 30000);
   });
-  addEventListener('resize', () => world.width(innerWidth).height(innerHeight));
+  addEventListener('resize', () => {
+    world.width(innerWidth).height(innerHeight);
+    // Widening past phone size drops the sheet layout; don't leave the globe paused behind it.
+    if (!narrow() && sheetState() === 2) setSheet(1);
+  });
   setInterval(() => material.uniforms.sunDir.value.copy(toVec(...sunLatLng())), 60000);
 }
 
@@ -343,7 +431,7 @@ function pins() {
 function rings() {
   const out = [];
   if (S.layers.glow) {
-    [...S.stats].filter(([k, st]) => st.hot >= 6 && place(k)?.lat != null).sort((a, b) => b[1].hot - a[1].hot).slice(0, 16)
+    [...S.stats].filter(([k, st]) => st.hot >= 6 && place(k)?.lat != null).sort((a, b) => b[1].hot - a[1].hot).slice(0, SMALL ? 10 : 16)
       .forEach(([k, st]) => {
         const p = place(k), n = st.hot / S.maxTop;
         out.push({ lat: p.lat, lng: p.lng, rgb: hexRgb(CATS[st.cat === 'disaster' ? 'disaster' : 'conflict'].color), a: 0.85, maxR: 2.5 + 5 * n, speed: 1.4, period: 1500 - 500 * n });
@@ -351,14 +439,14 @@ function rings() {
   }
   if (S.layers.quakes) {
     const days = new Set(selDays());
-    S.quakes.filter((q) => days.has(q.day)).sort((a, b) => b.mag - a.mag).slice(0, 60)
+    S.quakes.filter((q) => days.has(q.day)).sort((a, b) => b.mag - a.mag).slice(0, SMALL ? 30 : 60)
       .forEach((q) => out.push({ lat: q.lat, lng: q.lng, rgb: '255,200,80', a: 0.7, maxR: Math.max(0.8, (q.mag - 4) * 2.2), speed: 1.8, period: Math.max(700, 2600 - q.mag * 250) }));
   }
   return out;
 }
 
 function arcs() {
-  if (!S.layers.arcs) return [];
+  if (!S.layers.arcs || FLAT) return [];
   const all = (S.hits ? S.idx.days : selDays()).flatMap((d) => S.idx.arcs[d] || [])
     .filter(([, , c, , id]) => S.cats.has(c) && (!S.hits || S.hitIds.has(id)));
   const seen = new Set();
@@ -436,7 +524,10 @@ function render({ panel = true } = {}) {
   computeStats();
   const space = S.mode === 'space';
   document.body.classList.toggle('space-mode', space);
-  world.polygonCapColor(capColor).polygonStrokeColor(world.polygonStrokeColor()).polygonAltitude(polyAlt);
+  world.polygonCapColor(capColor).polygonStrokeColor(strokeColor).polygonAltitude(polyAlt);
+  paintOverlay();
+  // Space mode's launch pins need their own clicks, so only Earth pins merge.
+  if (FLAT) world.pointsMerge(!space);
   if (space) SP.renderGlobe();
   else world.pointsData(pins()).ringsData(rings()).arcsData(arcs()).labelsData(naturalEvents()).hexBinPointsData([]).pathsData([]).htmlElementsData(upMarkers());
   material.uniforms.nightOn.value = S.layers.night ? 1 : 0;
@@ -467,7 +558,7 @@ function renderChrome() {
       <span class="sw"></span>${c.label}<span class="n">${catCounts[k] || 0}</span></button>`).join('');
   $('#cats-state').textContent = allCats ? '' : `${S.cats.size} of ${Object.keys(CATS).length}`;
   document.querySelectorAll('.modes [data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === S.mode); b.setAttribute('aria-pressed', b.dataset.mode === S.mode); });
-  const layerSet = S.mode === 'space' ? SPACE_LAYERS : LAYERS;
+  const layerSet = S.mode === 'space' ? SPACE_LAYERS : EARTH_LAYERS;
   $('#layers').innerHTML = Object.entries(layerSet).map(([k, l]) => `
     <button class="chip toggle ${S.layers[k] ? '' : 'off'}" data-layer="${k}" aria-pressed="${!!S.layers[k]}" style="--c:${l.color}"${l.tip ? ` title="${esc(l.tip)}"` : ''}><span class="sw"></span>${l.label}</button>`).join('');
   const layersOn = Object.keys(layerSet).filter((k) => S.layers[k]).length;
@@ -802,7 +893,8 @@ function togglePin(k) {
   S.pins = S.pins.includes(k) ? S.pins.filter((x) => x !== k) : [...S.pins, k];
   try { localStorage.setItem(PINS_KEY, JSON.stringify(S.pins)); } catch {}
   document.querySelectorAll(`[data-pin="${k}"]`).forEach((b) => { b.outerHTML = pinButton(k); });
-  world.polygonStrokeColor(world.polygonStrokeColor());
+  world.polygonStrokeColor(strokeColor);
+  paintOverlay();
 }
 // One card per pinned place for the selected period: story count, how many are new since the last
 // visit, and the top headline. Needs the full day files, so they only load for people who pin.
@@ -947,6 +1039,8 @@ function setSheet(i) {
   const g = $('#grip');
   g.setAttribute('aria-expanded', i > 0);
   g.setAttribute('aria-label', i === 2 ? 'Collapse panel' : 'Expand panel');
+  // The full sheet covers the globe, so stop drawing it until the sheet comes back down.
+  if (world) i === 2 ? world.pauseAnimation() : world.resumeAnimation();
 }
 {
   let y0 = null;
@@ -999,7 +1093,7 @@ function renderSettings() {
   $('#set-autorotate').checked = autoRotateEnabled;
   $('#set-cats').innerHTML = Object.entries(CATS).map(([k, c]) => `
     <button class="chip ${S.cats.has(k) ? '' : 'off'}" data-set-cat="${k}" aria-pressed="${S.cats.has(k)}" style="--c:${c.color}"><span class="sw"></span>${c.label}</button>`).join('');
-  $('#set-layers').innerHTML = Object.entries({ ...LAYERS, ...SPACE_LAYERS }).map(([k, l]) => `
+  $('#set-layers').innerHTML = Object.entries({ ...EARTH_LAYERS, ...SPACE_LAYERS }).map(([k, l]) => `
     <button class="chip toggle ${S.layers[k] ? '' : 'off'}" data-set-layer="${k}" aria-pressed="${!!S.layers[k]}" style="--c:${l.color}"><span class="sw"></span>${l.label}</button>`).join('');
   const pins = S.pins.filter((k) => place(k));
   $('#set-pins').innerHTML = pins.length
@@ -1097,7 +1191,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
   else if (e.key.toLowerCase() === 'j') stepStory(1);
   else if (e.key.toLowerCase() === 'k') stepStory(-1);
-  else if (e.key.toLowerCase() === 'l' && S.mode === 'earth') toggleLinks();
+  else if (e.key.toLowerCase() === 'l' && S.mode === 'earth' && !FLAT) toggleLinks();
   else if (e.key.toLowerCase() === 'p' && S.sel) togglePin(S.sel);
 });
 
@@ -1182,7 +1276,7 @@ async function main() {
   initGlobe();
   SP = createSpace({ world, S, esc, timeLabel, dayLabel, selDays, periodLabel, storyList, loadDay, polys, render, upcomingRows, liveUpcoming, applyFocus, announce, inertOthers, ICON });
   const initial = readHash();
-  if (narrow()) setSheet(0);
+  setSheet(narrow() ? 0 : 1);
   if (initial) select(initial);
   else if (savedPrefs?.view === 'space') setMode('space');
   else render();
