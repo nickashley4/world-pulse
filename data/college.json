@@ -1,7 +1,7 @@
 {
  "polls": {
   "football": "2026-12-06T08:00Z",
-  "basketball": "2026-12-14T08:00Z"
+  "basketball": "2026-12-21T08:00Z"
  },
  "states": {
   "BYU Cougars": "UT",
@@ -95,8 +95,7 @@
    "location": "BYU",
    "name": "Cougars",
    "ranks": {
-    "football": 10,
-    "basketball": 24
+    "football": 10
    },
    "state": "UT"
   },
@@ -124,7 +123,7 @@
    "name": "Gators",
    "ranks": {
     "football": 18,
-    "basketball": 7
+    "basketball": 8
    },
    "state": "FL"
   },
@@ -185,11 +184,20 @@
    "state": "KS"
   },
   {
+   "dn": "Kentucky Wildcats",
+   "location": "Kentucky",
+   "name": "Wildcats",
+   "ranks": {
+    "basketball": 25
+   },
+   "state": "KY"
+  },
+  {
    "dn": "LSU Tigers",
    "location": "LSU",
    "name": "Tigers",
    "ranks": {
-    "basketball": 5
+    "basketball": 4
    },
    "state": "LA"
   },
@@ -199,7 +207,7 @@
    "name": "Hurricanes",
    "ranks": {
     "football": 6,
-    "basketball": 19
+    "basketball": 18
    },
    "state": "FL"
   },
@@ -208,7 +216,7 @@
    "location": "Michigan State",
    "name": "Spartans",
    "ranks": {
-    "basketball": 4
+    "basketball": 5
    },
    "state": "MI"
   },
@@ -217,7 +225,7 @@
    "location": "Nebraska",
    "name": "Cornhuskers",
    "ranks": {
-    "basketball": 21
+    "basketball": 20
    },
    "state": "NE"
   },
@@ -263,7 +271,7 @@
    "name": "Rebels",
    "ranks": {
     "football": 24,
-    "basketball": 20
+    "basketball": 19
    },
    "state": "MS"
   },
@@ -282,7 +290,7 @@
    "name": "Volunteers",
    "ranks": {
     "football": 7,
-    "basketball": 25
+    "basketball": 24
    },
    "state": "TN"
   },
@@ -311,7 +319,7 @@
    "name": "Red Raiders",
    "ranks": {
     "football": 9,
-    "basketball": 17
+    "basketball": 16
    },
    "state": "TX"
   },
@@ -321,7 +329,7 @@
    "name": "Bruins",
    "ranks": {
     "football": 15,
-    "basketball": 9
+    "basketball": 10
    },
    "state": "CA"
   },
@@ -330,7 +338,7 @@
    "location": "UConn",
    "name": "Huskies",
    "ranks": {
-    "basketball": 16
+    "basketball": 21
    },
    "state": "CT"
   },
@@ -349,7 +357,7 @@
    "location": "Utah State",
    "name": "Aggies",
    "ranks": {
-    "basketball": 18
+    "basketball": 17
    },
    "state": "UT"
   },
@@ -376,7 +384,7 @@
    "location": "Virginia",
    "name": "Cavaliers",
    "ranks": {
-    "basketball": 10
+    "basketball": 7
    },
    "state": "VA"
   },
