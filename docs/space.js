@@ -1,7 +1,7 @@
 // Space mode: live ISS orbit, launches, aurora forecast, APOD, asteroid flybys, the Sun, space news.
 import * as satellite from 'satellite.js';
 import { geoContains } from 'd3-geo';
-import { createDiscoveries } from './discoveries.js?v=bd9b2d283c';
+import { createDiscoveries } from './discoveries.js?v=34064eb2d4';
 
 const ISS_ALT = 0.066; // ~420 km in globe radii
 const STATUS = {
@@ -11,7 +11,6 @@ const STATUS = {
 const statusOf = (s) => STATUS[s] || ['199,125,255', s || 'Scheduled'];
 const flareVal = (c) => ({ A: 1e-8, B: 1e-7, C: 1e-6, M: 1e-5, X: 1e-4 }[c?.[0]] || 0) * parseFloat(c?.slice(1) || 0);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-const apodLink = (d) => `https://apod.nasa.gov/apod/ap${d.slice(2).replace(/-/g, '')}.html`;
 const kpText = (kp) => (kp >= 5 ? `G${Math.min(5, Math.floor(kp) - 4)} geomagnetic storm` : kp >= 4 ? 'active' : 'quiet');
 const KP_TIP = 'Kp is a 0–9 scale of geomagnetic activity. At 5 and up there’s a geomagnetic storm, and auroras reach lower latitudes.';
 
@@ -245,12 +244,12 @@ export function createSpace(ctx) {
     const daySet = new Set(days);
     const moon = moonPhase();
 
-    const apodDays = Object.keys(d.apod || {}).sort();
+    const apodDays = Object.keys(d.apod || {}).filter((x) => d.apod[x].url).sort();
     const aDay = week ? apodDays.at(-1) : apodDays.filter((x) => x <= S.day).at(-1);
     const a = d.apod?.[aDay];
     const apod = a ? `
       <figure class="apod">
-        <a href="${apodLink(aDay)}" target="_blank" rel="noopener"><img src="${esc(a.img)}" alt="${esc(a.title)}" loading="lazy"></a>
+        <a href="${esc(a.url)}" target="_blank" rel="noopener"><img src="${esc(a.img)}" alt="${esc(a.title)}" loading="lazy"></a>
         <figcaption>
           <span class="eyebrow">NASA Astronomy Picture of the Day · ${dayLabel(aDay, { month: 'short', day: 'numeric' })}</span>
           <b>${esc(a.title)}</b>
@@ -362,7 +361,7 @@ export function createSpace(ctx) {
     if (!data) return '';
     const days = new Set(selDays());
     const n = (data.launches || []).filter((l) => days.has(l.day)).length;
-    const latest = data.apod?.[Object.keys(data.apod || {}).sort().at(-1)];
+    const latest = data.apod?.[Object.keys(data.apod || {}).filter((x) => data.apod[x].url).sort().at(-1)];
     // Lead with today's picture; a quiet launch week shouldn't open with "0 launches".
     const bits = [n && `${n} launch${n === 1 ? '' : 'es'}`, 'live ISS', 'aurora forecast'].filter(Boolean).join(' · ');
     return `<button class="space-teaser" data-mode="space">

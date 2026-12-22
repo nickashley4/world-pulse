@@ -8,9 +8,10 @@ A 3D interactive globe of the past week's important and interesting events — w
 - **Curated feeds:** BBC, NPR, PBS, The Guardian, Al Jazeera, DW, France 24, UN News, CBC, ESPN, NASA, Space.com
 - **Discovery:** Google News search per country/state, filtered to an allowlist of trusted outlets (AP, Reuters, NYT, WSJ, Bloomberg, major networks, vetted state newspapers & public radio)
 - **Live layers:** USGS earthquakes (M4.5+), NASA EONET wildfires/storms/volcanoes
-- **Space mode:** NASA APOD & NeoWs (asteroid flybys), NOAA SWPC (solar flares, Kp, aurora forecast), The Space Devs Launch Library (launches, people in space), NASA Exoplanet Archive (newly confirmed planets), live ISS orbit propagated from its TLE, plus space news from NASA, ESA, SpaceNews, NASASpaceflight, Spaceflight Now, Space.com, Universe Today. A **Discoveries** pop-up (`D`) profiles each new planet and sorts the week's black hole, stellar, comet and galaxy news. Set `NASA_API_KEY` to avoid DEMO_KEY rate limits.
+- **Space mode:** NASA APOD (RSS) & NeoWs (asteroid flybys), NOAA SWPC (solar flares, Kp, aurora forecast), The Space Devs Launch Library (launches, people in space), NASA Exoplanet Archive (newly confirmed planets), live ISS orbit propagated from its TLE, plus space news from NASA, ESA, SpaceNews, NASASpaceflight, Spaceflight Now, Space.com, Universe Today. A **Discoveries** pop-up (`D`) profiles each new planet and sorts the week's black hole, stellar, comet and galaxy news. Set `NASA_API_KEY` to avoid DEMO_KEY rate limits.
 - **Coming up (next 30 days):** national elections and marquee sports events from Wikipedia's yearly electoral and sports calendars, solar and lunar eclipses from Wikipedia's eclipse lists (NASA/Espenak predictions), and the major annual meteor showers. Shown as flags on the globe, a list on the overview and each place's panel, and sky events in Space mode.
 - **Upcoming games (U.S. National and state panels):** the next 7 days of NFL, MLB, NBA and NHL games, plus college football and men's basketball games involving an AP Top 25 team, from ESPN's scoreboards. Preseason games are left out. A state lists games its teams play, home or away, and games played there. Click the open league to collapse the list.
+- **Markets** (`M`): U.S. indexes, commodities, the main index of 27 other countries, and 46 big companies with month charts and this week's headlines from newsrooms such as Reuters, Bloomberg and WSJ. The globe tints each country by its index's move, and country panels show their own index. Prices come from CNBC's public quote endpoint (undocumented, no key) and are saved by the workflow several times each weekday, so they aren't live. Star a company to keep it at the top. The company list is in `scripts/lib/markets.mjs`.
 - **College sports:** only AP Top 25 football and men's basketball teams (ESPN rankings, refreshed each run)
 
 Stories are geolocated from headlines, clustered across outlets (with a second tf-idf merge pass for the same story told differently), ranked by how many trusted sources cover them, and softly capped per place per day (3 per country/state, 6 national, 8 space) — heavily covered stories can exceed the cap. Search (`/`) covers the whole week and filters the globe to matching places.
@@ -35,6 +36,7 @@ The raw headline store (`data/items.json`, about 12 MB) is kept out of git. The 
 ## Local
 ```sh
 npm run refresh && npm run dev   # http://localhost:8080
+npm run markets                  # prices and company headlines only
 ```
 
 ## Link-preview image

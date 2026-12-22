@@ -2,7 +2,8 @@ import Globe from 'globe.gl';
 import * as THREE from 'three';
 import { feature } from 'topojson-client';
 import { geoContains, geoEquirectangular, geoPath } from 'd3-geo';
-import { createSpace } from './space.js?v=bd9b2d283c';
+import { createSpace } from './space.js?v=34064eb2d4';
+import { createMarkets } from './markets.js?v=34064eb2d4';
 
 const CATS = {
   conflict: { label: 'Conflict', color: '#ff4d5e' },
@@ -137,7 +138,7 @@ const S = {
   idx: null, day: null, sel: null,
   cats: new Set(savedCats()),
   layers: { ...DEFAULT_LAYERS, ...savedPrefs?.layers },
-  mode: 'earth',
+  mode: 'earth', view: null, // view 'markets' swaps the Earth overview and globe tint for stock markets
   cache: new Map(), stats: new Map(), hover: null,
   quakes: [], events: [], upcoming: [], upMarkers: [], play: null, panelToken: 0, pins: loadPins(),
   q: '', hits: null, hitIds: null,
@@ -145,15 +146,16 @@ const S = {
   // Which rail lists are open. Categories start open where there's room for them.
   ui: { cats: innerWidth >= 640, layers: false },
 };
-let world, polys, material, SP;
+let world, polys, material, SP, MK;
 let autoRotateEnabled = savedPrefs?.autoRotate ?? !reduceMotion;
 
 // ---------- Helpers ----------
 const selDays = () => (S.day === 'week' ? S.idx.days : [S.day]);
 const place = (k) => S.idx.places[k];
+const marketsOn = () => S.view === 'markets' && S.mode === 'earth' && !S.sel && !S.hits;
 const flag = (k) => { const p = place(k); return p?.f || (p?.t === 'state' ? '🇺🇸' : '📍'); };
 const dayLabel = (d, opts = { weekday: 'long', month: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
-const periodLabel = () => (S.day === 'week' ? 'Past 7 days' : S.day === S.idx.days.at(-1) ? `Today · ${dayLabel(S.day, { month: 'short', day: 'numeric' })}` : dayLabel(S.day));
+const periodLabel = () => (S.day === 'week' ? 'Past 7 days' : S.day === todayET() ? `Today · ${dayLabel(S.day, { month: 'short', day: 'numeric' })}` : dayLabel(S.day));
 const timeLabel = (ts) => new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function loadDay(d) {
@@ -319,7 +321,7 @@ function listenForTaps(el) {
   });
 }
 function waterClick() {
-  if (S.mode !== 'earth' || (!S.sel && !S.hits)) return;
+  if (S.mode !== 'earth' || (!S.sel && !S.hits && !S.view)) return;
   if (S.hits) clearSearch();
   overview();
 }
@@ -396,6 +398,7 @@ function initGlobe() {
 }
 
 function capColor(f) {
+  if (marketsOn()) return MK.cap(f, f === S.hover);
   if (S.mode === 'space') return f === S.hover ? 'rgba(199,125,255,0.10)' : 'rgba(120,130,255,0.012)';
   const st = S.stats.get(f.key);
   if (f.key === S.sel) return 'rgba(90,169,255,0.45)';
@@ -407,6 +410,7 @@ function capColor(f) {
 const polyAlt = (f) => (f === S.hover || f.key === S.sel ? 0.018 : 0.006);
 
 function polyLabel(f) {
+  if (marketsOn()) return MK.label(f);
   const p = place(f.key);
   if (!p) return f.properties?.name ? `<div class="tt"><b>${esc(f.properties.name)}</b></div>` : '';
   const st = S.stats.get(f.key);
@@ -529,12 +533,16 @@ function render({ panel = true } = {}) {
   // Space mode's launch pins need their own clicks, so only Earth pins merge.
   if (FLAT) world.pointsMerge(!space);
   if (space) SP.renderGlobe();
+  else if (marketsOn()) world.pointsData([]).ringsData([]).arcsData([]).labelsData([]).hexBinPointsData([]).pathsData([]).htmlElementsData([]);
   else world.pointsData(pins()).ringsData(rings()).arcsData(arcs()).labelsData(naturalEvents()).hexBinPointsData([]).pathsData([]).htmlElementsData(upMarkers());
   material.uniforms.nightOn.value = S.layers.night ? 1 : 0;
   const us = S.stats.get('c:USA');
   const usEl = $('#us-count');
   if (usEl) usEl.textContent = us ? us.count : '';
   $('#us-nav').classList.toggle('on', S.sel === 'c:USA');
+  $('#mk-nav').classList.toggle('on', marketsOn());
+  $('#mk-nav').setAttribute('aria-pressed', marketsOn());
+  $('#mk-pct').innerHTML = MK.railPct();
   renderChrome();
   if (panel) { if (space && !S.hits) SP.renderPanel($('#panel-body')); else renderPanel(); }
   writeHash();
@@ -545,8 +553,8 @@ function renderChrome() {
   const totals = idx.days.map((d) => Object.values(idx.stats[d] || {}).reduce((s, cats) => s + Object.values(cats).reduce((a, [n]) => a + n, 0), 0));
   const max = Math.max(1, ...totals);
   $('#days').innerHTML = idx.days.map((d, i) => `
-    <button class="day ${S.day === d ? 'on' : ''}" data-day="${d}" aria-pressed="${S.day === d}" aria-label="${i === idx.days.length - 1 ? 'Today, ' : ''}${dayLabel(d)}, ${totals[i]} stories" title="${dayLabel(d)} — ${totals[i]} stories">
-      <small aria-hidden="true">${i === idx.days.length - 1 ? 'Today' : dayLabel(d, { weekday: 'short' })}</small><b aria-hidden="true">${dayLabel(d, { day: 'numeric' })}</b>
+    <button class="day ${S.day === d ? 'on' : ''}" data-day="${d}" aria-pressed="${S.day === d}" aria-label="${d === todayET() ? 'Today, ' : ''}${dayLabel(d)}, ${totals[i]} stories" title="${dayLabel(d)} — ${totals[i]} stories">
+      <small aria-hidden="true">${d === todayET() ? 'Today' : dayLabel(d, { weekday: 'short' })}</small><b aria-hidden="true">${dayLabel(d, { day: 'numeric' })}</b>
       <span class="bar"><i style="width:${(totals[i] / max) * 100}%"></i></span>
     </button>`).join('') + `<button class="day ${S.day === 'week' ? 'on' : ''}" data-day="week" aria-pressed="${S.day === 'week'}" aria-label="The whole past week"><small aria-hidden="true">All</small><b aria-hidden="true">Week</b></button>`;
 
@@ -671,6 +679,21 @@ function clearSearch() {
   document.body.classList.remove('search-dim');
 }
 
+// Opening a company, following it or re-sorting redraws the panel, so keep the scroll position and keyboard focus.
+let marketStories = null;
+function renderMarkets(stories) {
+  marketStories = stories && stories.filter((s) => s.c === 'business').sort((a, b) => b.sc - a.sc).slice(0, 12);
+  drawMarkets();
+}
+function drawMarkets() {
+  const body = $('#panel-body');
+  const at = body.scrollTop, held = body.contains(document.activeElement) && document.activeElement.dataset.mk;
+  body.innerHTML = MK.panel(!marketStories ? '<div class="loading-row">Loading stories…</div>'
+    : marketStories.length ? dedupe(marketStories).map(card).join('') : '<div class="empty">No major business stories for this day.</div>');
+  body.scrollTop = at;
+  if (held) body.querySelector(`[data-mk="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
+}
+
 async function renderPanel() {
   const token = ++S.panelToken;
   const body = $('#panel-body');
@@ -682,14 +705,22 @@ async function renderPanel() {
     body.innerHTML = `<div class="p-head"><div class="p-top"><span></span><button class="close" data-action="overview" aria-label="Close">${ICON.close}</button></div>
       <h2>${flag(S.sel)} ${esc(S.sel === 'c:USA' ? 'United States' : p.n)}</h2></div><div class="loading-row">Loading stories…</div>`;
   }
-  const stories = (S.sel ? (await Promise.all(selDays().map(loadDay))).flat() : (await loadTop()).filter((s) => days.has(s.d)))
-    .filter((s) => S.cats.has(s.c));
+  if (marketsOn() && !daysLoaded(selDays())) renderMarkets(null);
+  const stories = (S.sel || S.view ? (await Promise.all(selDays().map(loadDay))).flat() : (await loadTop()).filter((s) => days.has(s.d)))
+    .filter((s) => S.cats.has(s.c) || marketsOn());
   if (token !== S.panelToken) return;
   const byRecency = (a, b) => (b.d > a.d ? 1 : b.d < a.d ? -1 : b.sc - a.sc);
 
+  if (marketsOn()) {
+    announce('Markets');
+    renderMarkets(stories);
+    return;
+  }
   if (!S.sel) {
     const topIds = new Set(selDays().flatMap((d) => S.idx.top[d] || []));
-    const top = stories.filter((s) => topIds.has(s.id)).sort((a, b) => b.sc - a.sc).slice(0, S.day === 'week' ? 15 : 12);
+    const top = dedupe(stories.filter((s) => topIds.has(s.id)).sort((a, b) => b.sc - a.sc)).slice(0, S.day === 'week' ? 15 : 12);
+    // News first, then ways to explore, then the rest of the news.
+    const lead = top.slice(0, 4), more = top.slice(4);
     const hot = [...S.stats].filter(([k]) => place(k)?.lat != null).sort((a, b) => b[1].top - a[1].top).slice(0, 12);
     const quakes = S.quakes.filter((q) => selDays().includes(q.day) && q.mag >= 5.5).sort((a, b) => b.mag - a.mag).slice(0, 6);
     const ev = naturalEventsSummary();
@@ -704,12 +735,14 @@ async function renderPanel() {
       ${newSince ? `<div class="since"><span class="new">New</span> marks stories since your last visit (${timeLabel(newSince)})</div>` : ''}
       ${legend()}</div>
       ${pinned ? `<h3>Your places</h3><div class="pins">${pinned}</div>` : ''}
+      <h3>Top stories</h3>${storyList(lead, false)}
+      ${MK.strip()}
       ${SP.teaser()}
       <h3>Hotspots</h3>
       <div class="hotspots">${hot.map(([k, st]) => `<button class="place-chip" data-place="${k}" style="--c:${CATS[st.cat].color}"><span class="dot"></span>${flag(k)} ${esc(place(k).n)}</button>`).join('')}</div>
       ${azList()}
       ${soon.length ? `<h3>Coming up</h3>${upcomingRows(soon.slice(0, 3))}${soon.length > 3 ? `<details class="up-all"><summary>${soon.length - 3} more in the next ${S.upcomingDays} days</summary>${upcomingRows(soon.slice(3))}</details>` : ''}` : ''}
-      <h3>Top stories</h3>${storyList(top, false)}
+      ${more.length ? `<h3>More top stories</h3>${storyList(more, false)}` : ''}
       ${quakes.length ? `<h3>Significant earthquakes</h3>${quakes.map((q) => `<a class="list-row" href="${esc(q.url)}" target="_blank" rel="noopener"><span class="mag">M${q.mag.toFixed(1)}</span><span>${esc(q.place)}<small>${timeLabel(q.time)} · USGS</small></span></a>`).join('')}` : ''}
       ${ev ? `<h3>Natural events</h3>${ev}` : ''}
       ${S.liveFailed.length ? `<div class="note-line">${S.liveFailed.join(' and ')} couldn’t be reached just now, so ${S.liveFailed.length === 1 ? 'that layer is' : 'those layers are'} empty. They’ll load on your next visit.</div>` : ''}
@@ -741,11 +774,12 @@ async function renderPanel() {
   body.innerHTML = `
     <div class="p-head">
       <div class="p-top">
-        ${p.t === 'state' ? '<button class="back" data-place="c:USA">← U.S. National</button>' : '<button class="back" data-action="overview">← Overview</button>'}
+        ${p.t === 'state' ? '<button class="back" data-place="c:USA">← U.S. National</button>' : `<button class="back" data-action="overview">← ${S.view ? 'Markets' : 'Overview'}</button>`}
         <span class="p-actions">${pinButton(k)}<button class="close" data-action="overview" aria-label="Close">${ICON.close}</button></span>
       </div>
       <h2>${flag(k)} ${esc(name)}</h2>
       <div class="sub">${type} · <b>${periodLabel()}</b> · ${count}</div>
+      ${MK.placeLine(k)}
       ${states}
     </div>
     ${here.length ? `<h3>Coming up here</h3>${upcomingRows(here)}` : ''}
@@ -944,9 +978,23 @@ function select(key, { fly = true } = {}) {
   render();
 }
 
+// Steps back one level: a place opened from Markets returns to Markets, then to the overview.
 function overview() {
-  S.sel = null;
+  if (S.sel) S.sel = null; else S.view = null;
+  $('#panel-body').scrollTop = 0;
   world.pointOfView({ altitude: homeAlt() }, motionMs(1000));
+  render();
+}
+
+function toggleMarkets() {
+  if (marketsOn()) return overview();
+  if (S.hits) clearSearch();
+  if (S.mode === 'space') { S.mode = 'earth'; SP.exit(); }
+  S.sel = null;
+  S.view = 'markets';
+  world.pointOfView({ altitude: homeAlt() }, motionMs(1000));
+  if (sheetState() === 0) setSheet(1);
+  $('#panel-body').scrollTop = 0;
   render();
 }
 
@@ -965,7 +1013,7 @@ function setMode(mode) {
   if (S.mode === mode) return;
   S.mode = mode;
   if (mode === 'space') {
-    S.sel = null;
+    S.sel = S.view = null;
     world.controls().autoRotate = autoRotateEnabled;
     world.pointOfView({ altitude: homeAlt(true) }, motionMs(1200));
     if (sheetState() === 0) setSheet(1);
@@ -999,7 +1047,7 @@ function togglePlay() {
 document.addEventListener('click', (e) => {
   // Tapping outside an open rail list on a phone closes it.
   if (narrow() && !e.target.closest('.rail-box') && (S.ui.cats || S.ui.layers)) { S.ui.cats = S.ui.layers = false; syncRail(); }
-  const t = e.target.closest('[data-day],[data-cat],[data-layer],[data-place],[data-action],[data-mode],[data-sp],[data-share],[data-pin],[data-league],#play,#keys-btn,#settings-btn,#grip,#cats-btn,#layers-btn');
+  const t = e.target.closest('[data-day],[data-cat],[data-layer],[data-place],[data-action],[data-mode],[data-sp],[data-share],[data-pin],[data-league],[data-mk],#mk-nav,#play,#keys-btn,#settings-btn,#grip,#cats-btn,#layers-btn');
   if (!t) return;
   if (t.dataset.action === 'retry') return location.reload();
   if (t.id === 'cats-btn') return toggleRail('cats');
@@ -1011,6 +1059,8 @@ document.addEventListener('click', (e) => {
   if (t.id === 'keys-btn') return showKeys(true);
   if (t.id === 'settings-btn') return showSettings(true);
   if (!S.idx) return; // data still loading
+  if (t.id === 'mk-nav' || t.dataset.mk === 'open') return toggleMarkets();
+  if (t.dataset.mk) return MK.handle(t.dataset.mk);
   if (t.dataset.layer === 'arcs') return toggleLinks();
   if (t.id === 'grip') return;
   if (t.dataset.day) { if (S.play) togglePlay(); return setDay(t.dataset.day); }
@@ -1187,11 +1237,12 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && narrow() && (S.ui.cats || S.ui.layers)) { S.ui.cats = S.ui.layers = false; syncRail(); }
   else if (e.key === 'Escape' && S.hits) { clearSearch(); render(); }
   else if (e.key === 'Escape' && S.mode === 'space') setMode('earth');
-  else if (e.key === 'Escape' && S.sel) overview();
+  else if (e.key === 'Escape' && (S.sel || S.view)) overview();
   else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
   else if (e.key.toLowerCase() === 'j') stepStory(1);
   else if (e.key.toLowerCase() === 'k') stepStory(-1);
   else if (e.key.toLowerCase() === 'l' && S.mode === 'earth' && !FLAT) toggleLinks();
+  else if (e.key.toLowerCase() === 'm') toggleMarkets();
   else if (e.key.toLowerCase() === 'p' && S.sel) togglePin(S.sel);
 });
 
@@ -1200,6 +1251,7 @@ function writeHash() {
   if (S.day !== S.idx.days.at(-1)) h.set('day', S.day);
   if (S.sel) h.set('place', S.sel);
   if (S.mode === 'space') h.set('mode', 'space');
+  if (S.view && !S.sel) h.set('view', S.view);
   history.replaceState(null, '', h.toString() ? `#${h}` : location.pathname);
 }
 function readHash() {
@@ -1207,6 +1259,7 @@ function readHash() {
   const d = h.get('day');
   if (d && (d === 'week' || S.idx.days.includes(d))) S.day = d;
   const p = h.get('place');
+  if (h.get('view') === 'markets' && MK.ready()) S.view = 'markets';
   if (h.get('story')) { S.focus = h.get('story'); S.focusFromLink = true; }
   if (h.get('mode') === 'space' && !p) return 'x:SPACE';
   return p && place(p) ? p : null;
@@ -1253,11 +1306,22 @@ if (gcCode && /^[\w-]+$/.test(gcCode) && !localHost) {
   document.head.append(sc);
 }
 
+// A tab left open keeps showing the news it loaded. On return after half an hour away, reload if a
+// newer refresh is out; the address holds the open place, day and view.
+let leftAt = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { leftAt = Date.now(); return; }
+  if (!S.idx || !leftAt || Date.now() - leftAt < 30 * 60e3 || S.hits) return;
+  const idx = await getJSON('data/index.json', { cache: 'no-cache' }).catch(() => null);
+  if (idx && idx.generated !== S.idx.generated) location.reload();
+});
+
 // ---------- Boot ----------
 async function main() {
-  const [idx, wt, ut, up] = await Promise.all([
+  const [idx, wt, ut, up, mk] = await Promise.all([
     getJSON('data/index.json', { cache: 'no-cache' }), getJSON(WORLD_TOPO), getJSON(US_TOPO),
     getJSON('data/upcoming.json', { cache: 'no-cache' }).catch(() => null),
+    getJSON('data/markets.json', { cache: 'no-cache' }).catch(() => null),
   ]);
   S.idx = idx;
   if (up) { S.upcoming = up.events || []; S.upcomingDays = daysUntil(up.to); buildUpMarkers(); }
@@ -1275,11 +1339,16 @@ async function main() {
 
   initGlobe();
   SP = createSpace({ world, S, esc, timeLabel, dayLabel, selDays, periodLabel, storyList, loadDay, polys, render, upcomingRows, liveUpcoming, applyFocus, announce, inertOthers, ICON });
+  MK = createMarkets({ esc, place, flag, timeLabel, dayLabel, etDay, redraw: drawMarkets, ICON });
+  MK.setData(mk);
+  $('#mk-nav').hidden = !MK.ready();
+  for (const t of ['pointermove', 'pointerdown', 'pointerout']) $('#panel-body').addEventListener(t, MK.hover);
   const initial = readHash();
   setSheet(narrow() ? 0 : 1);
   if (initial) select(initial);
   else if (savedPrefs?.view === 'space') setMode('space');
   else render();
+  if (S.view && sheetState() === 0) setSheet(1);
   setTimeout(() => $('#loading').classList.add('done'), 600);
   loadLive();
   SP.load().then(() => { if (S.mode === 'earth' && !S.sel && !S.hits) renderPanel(); });

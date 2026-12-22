@@ -10,6 +10,8 @@ import { loadCollege, OTHER_SPORT_RX } from './lib/college.mjs';
 import { resolveGoogleLinks } from './lib/gnews.mjs';
 import { loadUpcoming } from './lib/upcoming.mjs';
 import { loadGames } from './lib/games.mjs';
+import { loadMarkets } from './lib/markets.mjs';
+import { fetchText, fetchErrors } from './lib/fetch.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'docs', 'data');
@@ -25,34 +27,11 @@ const BONUS = { nation: 10, state: 7, country: 9, space: 6 };
 const CEILING = 12;
 // Sports get their own tighter cap so a busy game day doesn't bury a state's or country's news.
 const SPORTS_CAP = { nation: 2, state: 1, country: 1, space: 0 };
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'; // keep current: ESPN's bot filter returns an empty 202 to stale Chrome versions
 const NOW = Date.now();
 
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
 const etDay = (ms) => dayFmt.format(new Date(ms));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(`[${((Date.now() - NOW) / 1000).toFixed(1)}s]`, ...a);
-
-const fetchErrors = new Map(); // url → why its last fetch failed
-async function fetchText(url, tries = 3) {
-  let why = '';
-  for (let i = 0; i < tries; i++) {
-    try {
-      const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/rss+xml,application/xml,text/xml,*/*' }, signal: AbortSignal.timeout(20000) });
-      if (r.ok) {
-        const text = await r.text();
-        if (text.trim()) return text;
-        why = `empty response, HTTP ${r.status}`;
-        break;
-      }
-      why = `HTTP ${r.status}`;
-      if (r.status === 429 || r.status >= 500) { await sleep(2000 * (i + 1)); continue; }
-      break;
-    } catch (e) { why = e.name === 'TimeoutError' ? 'timeout' : e.cause?.code || e.message; await sleep(1000 * (i + 1)); }
-  }
-  fetchErrors.set(url, why);
-  return null;
-}
 
 async function pool(tasks, n) {
   let i = 0;
@@ -72,7 +51,7 @@ log(`College: ${college.ranked.length} ranked teams (AP Top 25 football + men's 
 const G = buildGazetteer(college.aliases);
 const days = Array.from({ length: NDAYS }, (_, i) => etDay(NOW - (NDAYS - 1 - i) * 864e5));
 const daySet = new Set(days);
-const spacePromise = loadSpace({ root: ROOT, fetchJSON, etDay, days });
+const spacePromise = loadSpace({ root: ROOT, fetchJSON, fetchText, etDay, days });
 const upcomingPromise = loadUpcoming({ root: ROOT, places: G.places, geo: G.geo, today: days.at(-1), log });
 // ESPN venues give the state as "TN" for most leagues but "Tennessee" for MLB.
 const stateKeys = new Map([['District of Columbia', 's:DC'], ...Object.entries(G.places).filter(([, p]) => p.t === 'state').flatMap(([k, p]) => [[p.ab, k], [p.n, k]])]);
@@ -436,6 +415,7 @@ await fs.writeFile(path.join(OUT, 'index.json'), JSON.stringify({
 // The overview's top stories in full, so the first screen doesn't need every day file.
 const topSet = new Set(Object.values(top).flat());
 await fs.writeFile(path.join(OUT, 'top.json'), JSON.stringify({ stories: days.flatMap((d) => out.get(d).filter((s) => topSet.has(s.id))) }));
+await loadMarkets({ fetchText, outPath: path.join(OUT, 'markets.json'), log }).catch((e) => log(`Markets failed: ${e.message}`));
 const space = await spacePromise;
 await fs.writeFile(path.join(OUT, 'space.json'), JSON.stringify(space));
 await fs.writeFile(path.join(OUT, 'games.json'), JSON.stringify(await gamesPromise));

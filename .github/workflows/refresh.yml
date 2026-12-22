@@ -9,9 +9,15 @@ on:
     - cron: '17 11,22 * * *'
     - cron: '47 12,23 * * *'
     - cron: '17 14,1 * * *'
+    # Markets only: during U.S. trading hours and just after the close (4 PM ET).
+    - cron: '7 15,17,19,21 * * 1-5'
 
 permissions:
   contents: write
+
+# Two runs pushing at once would leave one of them rejected.
+concurrency:
+  group: refresh
 
 jobs:
   refresh:
@@ -29,9 +35,8 @@ jobs:
           generated=$(jq -r .generated docs/data/index.json)
           age=$(( $(date +%s) - $(date -d "$generated" +%s) ))
           echo "Data generated $generated ($((age / 60)) min ago)"
-          if [ "$age" -lt $((6 * 3600)) ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.fresh.outputs.skip != 'true'
-        uses: actions/setup-node@v4
+          if [ "${{ github.event.schedule }}" = '7 15,17,19,21 * * 1-5' ] || [ "$age" -lt $((6 * 3600)) ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
       - if: steps.fresh.outputs.skip != 'true'
@@ -49,6 +54,9 @@ jobs:
           restore-keys: items-
       - if: steps.fresh.outputs.skip != 'true'
         run: npm run refresh
+      # A slot that skips the full refresh still picks up new market prices and company headlines.
+      - if: steps.fresh.outputs.skip == 'true'
+        run: npm run markets
       - name: Save item store
         if: steps.fresh.outputs.skip != 'true'
         uses: actions/cache/save@v4
@@ -67,7 +75,6 @@ jobs:
           sleep 1
           node scripts/og.mjs
       - name: Commit data
-        if: steps.fresh.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898732+github-actions[bot]@users.noreply.github.com"

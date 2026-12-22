@@ -4,6 +4,7 @@
 // is down or rate-limited.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { clean } from './rss.mjs';
 
 const LL = 'https://ll.thespacedevs.com/2.3.0';
 const flareVal = (c) => ({ A: 1e-8, B: 1e-7, C: 1e-6, M: 1e-5, X: 1e-4 }[c?.[0]] || 0) * parseFloat(c?.slice(1) || 0);
@@ -18,7 +19,26 @@ const unentity = (s) => s.replace(/&([a-zA-Z])(acute|grave|uml|circ|tilde|cedil|
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&').normalize('NFC');
 const num = (v, dp) => (v == null || v === '' || Number.isNaN(+v) ? null : +(+v).toFixed(dp));
 
-export async function loadSpace({ root, fetchJSON, etDay, days }) {
+// NASA moved APOD to science.nasa.gov in November 2026, and its old JSON API now answers with the new
+// site's page title and logo. The new site's own feed has the last 30 pictures.
+const APOD_FEED = 'https://science.nasa.gov/feed/apod-basic/';
+function parseApod(xml) {
+  return [...(xml || '').matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, b]) => {
+    const get = (tag) => clean(b.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1] || '');
+    const hd = get('apod:hdurl');
+    const ts = Date.parse(get('pubDate'));
+    if (!hd || !ts || !get('title')) return null;
+    return {
+      date: new Date(ts).toISOString().slice(0, 10), title: get('title'), url: get('link'), hd,
+      // Originals run to tens of megabytes; NASA's image service resizes them.
+      img: hd.includes('/content/dam/') ? `${hd.replace('/content/dam/', '/dynamicimage/assets/')}?w=960&fit=clip` : hd,
+      expl: get('apod:explanation').replace(/^Explanation:\s*/, '').replace(/\s*Tomorrow[’']s (picture|image):.*$/, '').replace(/ ([?.,;:!)])/g, '$1'),
+      credit: (get('apod:copyright') || get('apod:credit') || 'NASA').replace(/ ([?.,;:!)])/g, '$1'),
+    };
+  }).filter(Boolean);
+}
+
+export async function loadSpace({ root, fetchJSON, fetchText, etDay, days }) {
   const cachePath = path.join(root, 'data', 'space-cache.json');
   let cache = {};
   try { cache = JSON.parse(await fs.readFile(cachePath, 'utf8')); } catch {}
@@ -29,17 +49,11 @@ export async function loadSpace({ root, fetchJSON, etDay, days }) {
   const exoUrl = `https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=${encodeURIComponent(
     `select ${EXO_COLS} from ps where default_flag=1 and disc_year>=${+end.slice(0, 4) - 1} and releasedate>='${exoSince}' order by releasedate desc`)}`;
 
-  const apodFor = async () => {
-    const url = (e) => `https://api.nasa.gov/planetary/apod?api_key=${key}&start_date=${start}&end_date=${e}&thumbs=true`;
-    const a = await fetchJSON(url(end));
-    return Array.isArray(a) ? a : fetchJSON(url(days.at(-2))); // today's may not be posted yet
-  };
-
   let [prev, up, crew, apod, neo, flares, kp, exo] = await Promise.all([
     fetchJSON(`${LL}/launches/previous/?net__gte=${since}&limit=60&ordering=-net`),
     fetchJSON(`${LL}/launches/upcoming/?limit=12&ordering=net`),
     fetchJSON(`${LL}/astronauts/?in_space=true&limit=40&mode=list`),
-    apodFor(),
+    fetchText(APOD_FEED).then(parseApod),
     fetchJSON(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${start}&end_date=${end}&api_key=${key}`),
     fetchJSON('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json'),
     fetchJSON('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json'),
@@ -49,7 +63,8 @@ export async function loadSpace({ root, fetchJSON, etDay, days }) {
   prev = keep('prev', prev, Array.isArray(prev?.results));
   up = keep('up', up, Array.isArray(up?.results));
   crew = keep('crew', crew, Array.isArray(crew?.results));
-  apod = keep('apod', apod, Array.isArray(apod));
+  delete cache.apod; // the old API's responses
+  apod = keep('apodFeed', apod, apod.length > 0);
   neo = keep('neo', neo, !!neo?.near_earth_objects);
   flares = keep('flares', flares, Array.isArray(flares));
   kp = keep('kp', kp, Array.isArray(kp));
@@ -75,11 +90,7 @@ export async function loadSpace({ root, fetchJSON, etDay, days }) {
     .map((a) => ({ name: a.name, agency: a.agency?.abbrev || '' }));
 
   const apodOut = {};
-  for (const a of apod || []) {
-    const img = a.media_type === 'image' ? a.url : a.thumbnail_url;
-    if (!img) continue;
-    apodOut[a.date] = { title: a.title, img, hd: a.hdurl || null, media: a.media_type, expl: a.explanation, credit: (a.copyright || 'NASA').replace(/\s+/g, ' ').trim() };
-  }
+  for (const { date, ...a } of apod || []) if (daySet.has(date)) apodOut[date] = a;
 
   const neos = {};
   for (const list of Object.values(neo?.near_earth_objects || {})) {
