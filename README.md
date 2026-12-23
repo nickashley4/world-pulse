@@ -5,7 +5,7 @@ A 3D interactive globe of the past week's important and interesting events — w
 **Live:** https://nickashley4.github.io/world-pulse/
 
 ## Sources
-- **Curated feeds:** BBC, NPR, PBS, The Guardian, Al Jazeera, DW, France 24, UN News, CBC, ESPN, NASA, Space.com
+- **Curated feeds:** BBC, NPR, PBS, The Guardian, Al Jazeera, DW, France 24, UN News, CBC, ESPN, NASA, Space.com, plus NYT, WSJ, CBS News, ABC News, ProPublica, Sky News, The Independent, Euronews, Le Monde, RFI, RTÉ, Kyiv Independent, South China Morning Post, The Hindu, Dawn, CNA, The Straits Times, The Japan Times, ABC Australia, Africanews, Daily Maverick, MercoPress, Mexico News Daily, Global News and Phys.org
 - **Discovery:** Google News search per country/state, filtered to an allowlist of trusted outlets (AP, Reuters, NYT, WSJ, Bloomberg, major networks, vetted state newspapers & public radio)
 - **Live layers:** USGS earthquakes (M4.5+), NASA EONET wildfires/storms/volcanoes
 - **Space mode:** NASA APOD (RSS) & NeoWs (asteroid flybys), NOAA SWPC (solar flares, Kp, aurora forecast), The Space Devs Launch Library (launches, people in space), NASA Exoplanet Archive (newly confirmed planets), live ISS orbit propagated from its TLE, plus space news from NASA, ESA, SpaceNews, NASASpaceflight, Spaceflight Now, Space.com, Universe Today. A **Discoveries** pop-up (`D`) profiles each new planet and sorts the week's black hole, stellar, comet and galaxy news. Set `NASA_API_KEY` to avoid DEMO_KEY rate limits.
@@ -23,6 +23,9 @@ Google News results are resolved to the publisher's own URL (cached in `data/gne
 Place names that double as people's names or other places (Montgomery, Austin, Birmingham…) only count with corroboration, and "X County" never places a story in the state whose city shares the name.
 
 The first screen loads only `index.json` and `top.json` (each day's top stories); the full day files load when you open a place or search.
+
+## The globe
+`docs/earth.js` draws the planet: sunlit surface with mountain relief and ocean glint, atmosphere, clouds, stars, country fills and borders, and place names. Clouds are decoration, not live weather. globe.gl still handles the camera, arcs, rings and Space mode's layers. Phones get smaller textures and no clouds or arcs, to stay within mobile Safari's memory limit. `docs/img/clouds-2k.jpg` is a smaller copy of the cloud map in three-globe's examples (MIT).
 
 ## Refresh data
 ```sh

@@ -23,6 +23,13 @@ a { color: inherit; }
    rise above the side rail and panel. */
 #globe { position: absolute; inset: 0; }
 #globe .float-tooltip-kap { z-index: 30; }
+#globe.on-place .float-tooltip-kap { visibility: hidden; }
+.place-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.place-names span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 500 11.5px/16px var(--font); letter-spacing: 0.02em; color: #eaf1ff;
+  text-shadow: 0 0 3px rgba(2, 6, 16, .95), 0 0 8px rgba(2, 6, 16, .8), 0 1px 1px rgba(2, 6, 16, .9); opacity: 0; transition: opacity 0.25s; }
+.place-names span.on { opacity: 0.78; }
+.place-names span.on.hot { opacity: 1; }
+.globe-tip { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; }
 /* globe.gl's HTML markers (Coming up flags, the ISS) get depth-sorted z-indexes of 1…N. Contain
    them in their own stacking context, or the higher ones draw over the rail and panel. */
 #globe .scene-container > div { z-index: 0; }
@@ -213,7 +220,7 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 7px; border-radius: 6
 .lg-ring { width: 14px; border-radius: 50%; margin: 0 4px; box-shadow: 0 0 0 2px rgba(255,77,94,.8), 0 0 0 5px rgba(255,77,94,.25); height: 14px; }
 .lg-quake { width: 14px; border-radius: 50%; margin: 0 4px; box-shadow: 0 0 0 2px rgba(255,200,80,.85); height: 14px; }
 .lg-arc { height: 12px; border: 2px solid #5aa9ff; border-bottom: 0; border-radius: 12px 12px 0 0; }
-.lg-pin { width: 4px; height: 16px; margin: 0 9px; border-radius: 2px; background: linear-gradient(#ffd166, rgba(255,209,102,.3)); }
+.lg-name { width: auto; height: auto; font-size: 11.5px; font-weight: 500; text-align: center; }
 .lg-flag { width: auto; height: auto; font-size: 13px; text-align: center; }
 
 /* Every country A to Z: the keyboard and screen-reader route to any place on the globe. */
@@ -657,7 +664,13 @@ button.tile:hover { border-color: rgba(199,125,255,.65); }
 .mk-cross::after { content: ''; position: absolute; left: -4px; top: calc(var(--y) - 4px); width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #0a101e; }
 .mk-axis { display: flex; justify-content: space-between; font-size: 11px; font-variant-numeric: tabular-nums; }
 .mk-more { width: 100%; min-height: 44px; color: var(--accent); font-size: 12px; font-weight: 600; text-align: left; }
-.mk-world { width: 100%; border-bottom: 1px solid rgba(255,255,255,.05); }
+.mk-line-row { border-bottom: 1px solid rgba(255,255,255,.05); }
+.mk-out { flex: none; display: grid; place-items: center; width: 36px; min-height: 44px; margin-right: -10px; color: var(--muted); text-decoration: none; }
+.mk-out:hover { color: #fff; }
+a.mk-tile { color: inherit; text-decoration: none; }
+a.mk-tile:hover { background: rgba(255,255,255,.08); }
+.mk-live { display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 6px 0; border-radius: 12px; background: rgba(90,169,255,.14); border: 1px solid rgba(90,169,255,.35); color: #cfe3ff; font: 600 13px/1 var(--font); text-decoration: none; }
+.mk-live:hover { background: rgba(90,169,255,.24); }
 .mk-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
 .mk-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
 .mk-strip { display: block; width: 100%; padding: 0; text-align: left; border-radius: 12px; }

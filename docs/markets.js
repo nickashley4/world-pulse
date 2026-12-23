@@ -4,6 +4,13 @@ const UP = '#17a98c', DOWN = '#ff5a5f';
 const STARS_KEY = 'wp.stocks', SORT_KEY = 'wp.stocksort';
 const FIRST = 10;
 const SORTS = { move: 'Biggest moves', size: 'Largest', name: 'A–Z' };
+// Live charts open on Yahoo Finance. Its symbols mostly follow CNBC's (.SPX-style indexes become ^SPX,
+// BRK.B becomes BRK-B); these are the ones that don't.
+const YAHOO = {
+  '.SPX': '^GSPC', US10Y: '^TNX', '@LCO.1': 'BZ=F', '@GC.1': 'GC=F', 'BTC.CM=': 'BTC-USD', 'EUR=': 'EURUSD=X',
+  '.SSEC': '000001.SS', '.SETI': '^SET.BK', '.PSI': 'PSEI.PS', '.VNI': '^VNINDEX.VN', '.FTMIB': 'FTSEMIB.MI',
+  '.OMXS30': '^OMX', '.XU100': 'XU100.IS', '.TA125': '^TA125.TA', '.EGX30': '^CASE30',
+};
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
@@ -85,7 +92,8 @@ export function createMarkets({ esc, place, flag, timeLabel, dayLabel, etDay, re
   }
 
   // ---------- Pieces ----------
-  const tile = (x, withSpark) => `<div class="mk-tile"><small>${esc(x.n)}</small><b>${price(x)}</b>${move(x)}${withSpark ? spark(x.s) : ''}</div>`;
+  const live = (x) => `href="https://finance.yahoo.com/quote/${encodeURIComponent(YAHOO[x.s] || x.s.replace(/^\./, '^').replace('.', '-'))}/" target="_blank" rel="noopener" title="Live chart on Yahoo Finance"`;
+  const tile = (x, withSpark) => `<a class="mk-tile" ${live(x)}><small>${esc(x.n)} <span aria-hidden="true">↗</span></small><b>${price(x)}</b>${move(x)}${withSpark ? spark(x.s) : ''}<span class="sr-only">Live chart on Yahoo Finance</span></a>`;
   const ago = (ts) => { const h = Math.round((Date.now() - ts) / 36e5); return h < 1 ? 'Just now' : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
   const headline = (n) => `<a class="mk-hl" href="${esc(n.u)}" target="_blank" rel="noopener">${esc(n.t)}<small>${esc(n.n)} · ${ago(n.ts)}</small></a>`;
   function stockRow(x, lead) {
@@ -95,7 +103,7 @@ export function createMarkets({ esc, place, flag, timeLabel, dayLabel, etDay, re
         <button class="mk-star ${starred ? 'on' : ''}" data-mk="star:${esc(x.s)}" aria-pressed="${starred}" aria-label="Follow ${esc(x.n)}" title="${starred ? 'Stop following' : 'Follow: keep at the top'}">${starred ? '★' : '☆'}</button>
         <button class="mk-main" data-mk="stock:${esc(x.s)}" aria-expanded="${on}"><span class="mk-name"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span>${spark(x.s)}<span class="mk-num"><b>$${fmt(v.p)}</b>${pct(v.pc)}</span></button>
       </div>
-      ${on ? `<div class="mk-detail">${chart(x)}${news.length ? news.map(headline).join('') : '<div class="mk-none">No headlines from trusted outlets this week.</div>'}</div>` : lead && news[0] ? headline(news[0]) : ''}
+      ${on ? `<div class="mk-detail">${chart(x)}<a class="mk-live" ${live(x)}>Live chart on Yahoo Finance ↗</a>${news.length ? news.map(headline).join('') : '<div class="mk-none">No headlines from trusted outlets this week.</div>'}</div>` : lead && news[0] ? headline(news[0]) : ''}
     </div>`;
   }
   const sorted = (list) => [...list].sort((a, b) => (sort === 'size' ? (q(b.s).cap || 0) - (q(a.s).cap || 0) : sort === 'name' ? a.n.localeCompare(b.n) : Math.abs(q(b.s).pc) - Math.abs(q(a.s).pc)));
@@ -122,9 +130,9 @@ export function createMarkets({ esc, place, flag, timeLabel, dayLabel, etDay, re
       ${rest.length > FIRST ? `<button class="mk-more" data-mk="all">${all ? 'Show fewer' : `Show all ${rest.length} companies`}</button>` : ''}
       <h3>Around the world</h3>
       <div class="mk-key"><span><i style="background:${DOWN}"></i>Down</span><span><i style="background:${UP}"></i>Up</span><span>Stronger color on the globe means a bigger move</span></div>
-      ${world.map((x) => `<button class="mk-world" data-place="${x.k}"><span class="mk-name"><b>${flag(x.k)} ${esc(place(x.k).n)}</b><small>${esc(x.n)}</small></span><span class="mk-num"><b>${price(x)}</b>${pct(q(x.s).pc)}</span></button>`).join('')}
+      ${world.map((x) => `<div class="mk-row mk-line-row"><button class="mk-world" data-place="${x.k}"><span class="mk-name"><b>${flag(x.k)} ${esc(place(x.k).n)}</b><small>${esc(x.n)}</small></span><span class="mk-num"><b>${price(x)}</b>${pct(q(x.s).pc)}</span></button><a class="mk-out" ${live(x)} aria-label="${esc(x.n)} live chart on Yahoo Finance">↗</a></div>`).join('')}
       <h3>Business stories</h3>${stories}
-      <div class="foot">Prices from CNBC, saved several times a day rather than live. Headlines from Reuters, Bloomberg, WSJ, CNBC, AP, the Financial Times and other trusted newsrooms, updated ${timeLabel(Date.parse(data.at))}. For information only, not investment advice.</div>`;
+      <div class="foot">Prices from CNBC, saved several times a day rather than live; ↗ opens the live chart on Yahoo Finance. Headlines from Reuters, Bloomberg, WSJ, CNBC, AP, the Financial Times and other trusted newsrooms, updated ${timeLabel(Date.parse(data.at))}. For information only, not investment advice.</div>`;
   }
 
   // Overview teaser: three indexes and the day's biggest company move.
