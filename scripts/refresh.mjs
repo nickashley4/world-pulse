@@ -89,7 +89,7 @@ function toItem(raw, job) {
   return {
     t: title, u: raw.link, n, d, ts, w: trust.w,
     s: job.gn ? '' : (raw.desc || '').slice(0, 320),
-    img: job.gn ? null : raw.img || null,
+    img: job.gn ? null : raw.img?.replace(/^http:/, 'https:') || null, // Africanews gives http image links, which an https page may not load
     h: job.home ? 1 : 0, q: job.q || null, st: trust.st || null, loc: trust.local ? 1 : 0,
     hint: job.hint || null, us: job.us ? 1 : 0,
   };

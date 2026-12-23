@@ -1,9 +1,12 @@
 import Globe from 'globe.gl';
-import * as THREE from 'three';
-import { feature } from 'topojson-client';
-import { geoContains, geoEquirectangular, geoPath } from 'd3-geo';
-import { createSpace } from './space.js?v=34064eb2d4';
-import { createMarkets } from './markets.js?v=34064eb2d4';
+import { feature, mesh } from 'topojson-client';
+import { createSpace } from './space.js?v=c26709a767';
+import { createMarkets } from './markets.js?v=c26709a767';
+import { createEarth } from './earth.js?v=c26709a767';
+
+// Phones and small tablets get 2048px textures: the 4096px ones need ~130 MB of GPU memory,
+// enough for mobile Safari to kill the tab. The screen size doesn't change on rotation.
+const SMALL = Math.min(screen.width, screen.height) < 768;
 
 const CATS = {
   conflict: { label: 'Conflict', color: '#ff4d5e' },
@@ -19,6 +22,7 @@ const CATS = {
 };
 const LAYERS = {
   night: { label: 'Day / night', color: '#7a8cff' },
+  clouds: { label: 'Clouds', color: '#dfe8f5', tip: 'A drifting cloud layer, for looks: not live weather' },
   glow: { label: 'Hotspot rings', color: '#ff4d5e', tip: 'Pulsing rings where conflict or disaster coverage is heaviest' },
   arcs: { label: 'Story arcs', color: '#5aa9ff', tip: 'Arcs join places covered by the same story (L)' },
   quakes: { label: 'Earthquakes', color: '#ffc850', tip: 'USGS earthquakes of magnitude 4.5 and up' },
@@ -38,6 +42,7 @@ const SPACE_LAYERS = {
   launches: { label: 'Launches', color: '#c77dff' },
   aurora: { label: 'Aurora forecast', color: '#50ffaa', tip: 'NOAA’s 30-minute aurora forecast' },
   night: { label: 'Day / night', color: '#7a8cff' },
+  ...(SMALL ? {} : { clouds: LAYERS.clouds }),
 };
 // Settings are remembered per browser (no account/login — see Settings panel).
 const PREFS_KEY = 'wp.prefs';
@@ -57,15 +62,10 @@ function loadPins() {
   } catch { return []; }
 }
 const IMG = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.0/example/img/';
-// Phones and small tablets get 2048px textures: the 4096px ones need ~130 MB of GPU memory,
-// enough for mobile Safari to kill the tab. The screen size doesn't change on rotation.
-const SMALL = Math.min(screen.width, screen.height) < 768;
 const TEX = SMALL
   ? { day: 'img/earth-day-2k.jpg', night: 'img/earth-night-2k.jpg' }
-  : { day: `${IMG}earth-blue-marble.jpg`, night: `${IMG}earth-night.jpg` };
-// On those screens countries and states are painted into a texture on the globe instead of being
-// ~570 separate 3D shapes (nearly 90% of the draw calls), and pins are merged into one mesh.
-const FLAT = SMALL;
+  : { day: `${IMG}earth-blue-marble.jpg`, night: `${IMG}earth-night.jpg`, clouds: 'img/clouds-2k.jpg' };
+Object.assign(TEX, { height: `${IMG}earth-topology.png`, water: `${IMG}earth-water.png` });
 const WORLD_TOPO = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json';
 const US_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json';
 const EONET = 'https://eonet.gsfc.nasa.gov/api/v3/events?days=8&status=all&category=wildfires,severeStorms,volcanoes';
@@ -113,7 +113,22 @@ function savedCats() {
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Phones are tall and narrow; pull the camera back so the whole globe fits the width.
 const narrow = () => innerWidth < 640;
-const homeAlt = (space = false) => (space ? 3.1 : 2.4) * (narrow() ? 1.55 : 1);
+// The part of the window the rail and panel leave open, left to right.
+function openSpace() {
+  const rail = $('.rail').getBoundingClientRect(), panel = $('#panel').getBoundingClientRect();
+  return [rail.width ? rail.right : 0, panel.width ? panel.left : innerWidth];
+}
+// Everywhere else, the closest the camera can be with the whole globe in the open space.
+function homeAlt(space = false) {
+  if (narrow()) return (space ? 3.1 : 2.4) * 1.55;
+  const [l, r] = openSpace(), radius = Math.min((r - l) * 0.48, innerHeight * 0.4);
+  const half = Math.atan((radius / (innerHeight / 2)) * Math.tan((world.camera().fov / 2) * Math.PI / 180));
+  return Math.min(4.5, (1 / Math.sin(half) - 1) * (space ? 1.25 : 1));
+}
+function centerGlobe() {
+  const [l, r] = openSpace();
+  world.globeOffset([narrow() ? 0 : (l + r - innerWidth) / 2, 0]);
+}
 const motionMs = (ms) => (reduceMotion ? 0 : ms);
 
 // "New" = published after the data this browser last saw. A visit only counts as over after
@@ -131,9 +146,9 @@ function trackVisit(generated) {
   newSince = v.prev && v.prev !== generated ? Date.parse(v.prev) : null;
 }
 const isNew = (s) => newSince != null && s.ts > newSince;
-// Story arcs are left out on phones: each is its own animated 3D tube.
-const EARTH_LAYERS = FLAT ? Object.fromEntries(Object.entries(LAYERS).filter(([k]) => k !== 'arcs')) : LAYERS;
-const DEFAULT_LAYERS = { night: true, glow: true, arcs: true, quakes: true, events: true, upcoming: true, iss: true, launches: true, aurora: true };
+// Story arcs are left out on phones (each is its own animated 3D tube), and so are clouds, to save memory.
+const EARTH_LAYERS = SMALL ? Object.fromEntries(Object.entries(LAYERS).filter(([k]) => k !== 'arcs' && k !== 'clouds')) : LAYERS;
+const DEFAULT_LAYERS = { night: true, clouds: true, glow: true, arcs: true, quakes: true, events: true, upcoming: true, iss: true, launches: true, aurora: true };
 const S = {
   idx: null, day: null, sel: null,
   cats: new Set(savedCats()),
@@ -146,7 +161,7 @@ const S = {
   // Which rail lists are open. Categories start open where there's room for them.
   ui: { cats: innerWidth >= 640, layers: false },
 };
-let world, polys, material, SP, MK;
+let world, polys, earth, SP, MK;
 let autoRotateEnabled = savedPrefs?.autoRotate ?? !reduceMotion;
 
 // ---------- Helpers ----------
@@ -216,108 +231,60 @@ function dedupe(list) {
   return kept.map((k) => k.s);
 }
 
-// ---------- Sun / day-night shader ----------
-function sunLatLng(date = new Date()) {
-  const rad = Math.PI / 180, d = date.getTime() / 864e5 + 2440587.5 - 2451545.0;
-  const g = (357.529 + 0.98560028 * d) * rad, q = 280.459 + 0.98564736 * d;
-  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, e = (23.439 - 0.00000036 * d) * rad;
-  const dec = Math.asin(Math.sin(e) * Math.sin(L));
-  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / rad;
-  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
-  return [dec / rad, ((ra - gmst * 15 + 540) % 360) - 180];
+// ---------- Pointer ----------
+// Countries and their names aren't separate 3D objects, so hover and clicks are worked out here from the
+// spot on the globe. Arcs, natural events and launch pads are still handled by globe.gl.
+const pointer = { x: 0, y: 0, inside: false, down: null, over: null, key: null };
+const tip = Object.assign(document.createElement('div'), { className: 'globe-tip', hidden: true });
+function spot(e) {
+  const r = $('#globe').getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top];
 }
-const toVec = (lat, lng) => {
-  const phi = (90 - lat) * Math.PI / 180, th = (90 - lng) * Math.PI / 180;
-  return new THREE.Vector3(Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th));
-};
-
-function makeMaterial() {
-  const loader = new THREE.TextureLoader();
-  return new THREE.ShaderMaterial({
-    defines: FLAT ? { OVERLAY: '' } : {},
-    uniforms: {
-      overlayTex: { value: FLAT ? overlayTexture() : null },
-      dayTex: { value: loader.load(TEX.day) },
-      nightTex: { value: loader.load(TEX.night) },
-      sunDir: { value: toVec(...sunLatLng()) },
-      nightOn: { value: 1 },
-    },
-    vertexShader: `
-      varying vec3 vN; varying vec2 vUv;
-      void main() { vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      uniform sampler2D dayTex; uniform sampler2D nightTex; uniform vec3 sunDir; uniform float nightOn;
-      #ifdef OVERLAY
-      uniform sampler2D overlayTex;
-      #endif
-      varying vec3 vN; varying vec2 vUv;
-      void main() {
-        float i = dot(normalize(vN), normalize(sunDir));
-        vec3 dayC = texture2D(dayTex, vUv).rgb * 0.72;
-        vec3 nightC = texture2D(nightTex, vUv).rgb * 1.3 + vec3(0.012, 0.018, 0.04);
-        float b = mix(1.0, smoothstep(-0.14, 0.14, i), nightOn);
-        vec3 col = mix(nightC, dayC, b);
-        float rim = clamp(1.0 - abs(i) / 0.14, 0.0, 1.0);
-        col += vec3(0.35, 0.16, 0.05) * rim * 0.22 * nightOn;
-        #ifdef OVERLAY
-        vec4 o = texture2D(overlayTex, vUv);
-        col = mix(col, o.rgb, o.a);
-        #endif
-        gl_FragColor = vec4(col, 1.0);
-      }`,
+const placeUnder = (x, y) => { const c = world.toGlobeCoords(x, y); return c ? earth.placeAt(c.lat, c.lng) : undefined; };
+// What a click at this point would open: a name, then a tiny place nearby, then the country or state itself.
+function targetAt(x, y, touch) {
+  const f = placeUnder(x, y);
+  const near = S.mode === 'earth' && (earth.labelAt(x, y) || earth.smallAt(x, y, touch ? 14 : 8, true)
+    || (!S.stats.has(f?.key) && earth.smallAt(x, y, touch ? 24 : 14)));
+  const key = near ? near.key : f?.key;
+  return { f: near ? polys.find((p) => p.key === key) : f, key, near: !!near };
+}
+function updateHover() {
+  const live = pointer.inside && !pointer.down;
+  let { f, key, near } = live ? targetAt(pointer.x, pointer.y) : {};
+  if (pointer.over && !near) f = key = undefined; // an arc or launch pad has its own tooltip
+  if (key !== pointer.key) { pointer.key = key; earth.highlight(key); $('#globe').classList.toggle('on-place', !!near); }
+  if ((f || null) !== S.hover) { S.hover = f || null; earth.paint(capColor); earth.outline(outlines()); }
+  const html = f ? polyLabel(f) : key ? polyLabel({ key }) : '';
+  if (tip.innerHTML !== html) tip.innerHTML = html;
+  tip.hidden = !html;
+  if (html) {
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.transform = `translate(${Math.max(4, Math.min(innerWidth - w - 4, pointer.x - w / 2))}px, ${pointer.y + 22 + h > innerHeight ? pointer.y - h - 12 : pointer.y + 22}px)`;
+  }
+  $('#globe').style.cursor = key ? 'pointer' : '';
+}
+function listenToGlobe() {
+  const el = $('#globe');
+  el.append(earth.layer, tip);
+  const marker = (e) => e.target.closest?.('.up-marker, .iss-marker');
+  el.addEventListener('pointermove', (e) => {
+    [pointer.x, pointer.y] = spot(e);
+    pointer.inside = e.pointerType === 'mouse' && !marker(e);
+    pointer.stale = true;
   });
-}
-
-// ---------- Phone overlay ----------
-const OW = 2048, OH = 1024;
-let overlay, overlayPaths;
-function overlayTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = OW; cv.height = OH;
-  overlay = new THREE.CanvasTexture(cv);
-  overlay.anisotropy = 4;
-  return overlay;
-}
-// Same fills and outlines the 3D shapes get on bigger screens, drawn flat in equirectangular space.
-function paintOverlay() {
-  if (!FLAT) return;
-  if (!overlayPaths) {
-    const path = geoPath(geoEquirectangular().scale(OW / (2 * Math.PI)).translate([OW / 2, OH / 2]));
-    overlayPaths = new Map(polys.map((f) => [f, new Path2D(path(f) || '')]));
-  }
-  const ctx = overlay.image.getContext('2d');
-  ctx.clearRect(0, 0, OW, OH);
-  for (const [f, p] of overlayPaths) { ctx.fillStyle = capColor(f); ctx.fill(p); }
-  ctx.lineJoin = 'round';
-  // Selected and pinned outlines go last so neighbours don't draw over them.
-  const loud = (f) => f.key === S.sel || (S.mode === 'earth' && S.pins.includes(f.key));
-  for (const pass of [false, true]) {
-    for (const [f, p] of overlayPaths) {
-      if (loud(f) !== pass) continue;
-      ctx.lineWidth = pass ? 2.4 : 1.1;
-      ctx.strokeStyle = strokeColor(f);
-      ctx.stroke(p);
-    }
-  }
-  overlay.needsUpdate = true;
-}
-const polyAt = (lat, lng) => polys.find((f) => geoContains(f, [lng, lat]));
-function tapCountry(lat, lng) {
-  const f = polyAt(lat, lng);
-  if (f?.key) { select(f.key); return true; }
-  return false;
-}
-// Phones, Earth mode: merged pins swallow taps in globe.gl, so read taps off the globe surface ourselves.
-function listenForTaps(el) {
-  let down = null;
-  el.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  el.addEventListener('pointerleave', () => { pointer.inside = false; pointer.stale = true; });
+  // On window: a drag can end over the panel, and the globe's controls capture the pointer.
+  addEventListener('pointerup', () => { pointer.down = null; pointer.stale = true; });
+  addEventListener('pointercancel', () => { pointer.down = null; });
+  el.addEventListener('pointerdown', (e) => { pointer.down = e.isPrimary && e.button === 0 && !marker(e) ? [e.clientX, e.clientY] : null; pointer.stale = true; });
   el.addEventListener('pointerup', (e) => {
-    if (!down || S.mode !== 'earth' || e.target.closest('.up-marker')) return;
-    if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
-    const r = el.getBoundingClientRect();
-    const c = world.toGlobeCoords(e.clientX - r.left, e.clientY - r.top);
-    if (!c || tapCountry(c.lat, c.lng)) return;
-    waterClick();
+    if (!pointer.down || Math.hypot(e.clientX - pointer.down[0], e.clientY - pointer.down[1]) > 8) return;
+    const [x, y] = spot(e), touch = e.pointerType !== 'mouse';
+    const { f, key, near } = targetAt(x, y, touch);
+    if (pointer.over && !near && !touch) return; // an arc or launch pad handles its own click
+    if (key) select(key);
+    else if (!f && world.toGlobeCoords(x, y)) waterClick();
   });
 }
 function waterClick() {
@@ -325,50 +292,43 @@ function waterClick() {
   if (S.hits) clearSearch();
   overview();
 }
-const strokeColor = (f) => (f.key === S.sel ? 'rgba(255,255,255,0.9)' : S.mode === 'earth' && S.pins.includes(f.key) ? 'rgba(255,210,122,0.8)' : f.isState ? 'rgba(170,205,255,0.22)' : 'rgba(170,205,255,0.32)');
-
 // ---------- Globe ----------
 function initGlobe() {
-  material = makeMaterial();
+  earth = createEarth({
+    textures: TEX, small: SMALL, reduceMotion,
+    // Runs every drawn frame; the globe can also turn under a mouse that isn't moving.
+    onFrame: (camera) => {
+      earth.updateLabels(camera, innerWidth, innerHeight, narrow() ? [0, innerWidth] : openSpace(), S.mode === 'earth' && !marketsOn() ? upMarkers() : []);
+      if (pointer.stale || (pointer.inside && performance.now() - (pointer.at || 0) > 150)) { pointer.stale = false; pointer.at = performance.now(); updateHover(); }
+    },
+  });
   // Sharp screens (2x and up) don't need antialiasing, and drawing every device pixel on a 3x phone
   // is 9x the work for little visible gain, so cap the pixel ratio.
   world = new Globe($('#globe'), { rendererConfig: { antialias: devicePixelRatio < 2 } })
     .width(innerWidth).height(innerHeight)
     .backgroundColor('#02040a')
-    .backgroundImageUrl('img/night-sky-2k.jpg')
-    .globeMaterial(material)
-    .showAtmosphere(true).atmosphereColor('#5aa9ff').atmosphereAltitude(0.18)
-    .polygonsData(FLAT ? [] : polys)
-    .polygonCapColor(capColor)
-    .polygonSideColor(() => 'rgba(90,169,255,0.04)')
-    .polygonStrokeColor(strokeColor)
-    .polygonAltitude(polyAlt)
-    .polygonsTransitionDuration(250)
-    .polygonLabel(polyLabel)
-    .onPolygonHover((f) => { S.hover = f; world.polygonAltitude(polyAlt); $('#globe').style.cursor = f?.key ? 'pointer' : ''; })
-    .onPolygonClick((f) => f.key && select(f.key))
-    // Clicking open water (anything that isn't a country/state) returns to the overview.
-    // On phones Earth-mode taps are handled by listenForTaps; in Space mode a tapped country opens.
-    .onGlobeClick(({ lat, lng }) => {
-      if (!FLAT) return waterClick();
-      if (S.mode === 'space') tapCountry(lat, lng);
-    })
+    .globeMaterial(earth.material)
+    .showAtmosphere(false) // earth.js draws its own, lit by the sun
     .pointLat('lat').pointLng('lng').pointColor('color').pointAltitude('alt').pointRadius('r')
-    .pointsMerge(false).pointsTransitionDuration(FLAT ? 0 : 500)
-    .pointLabel((d) => d.label ?? polyLabel({ key: d.key }))
-    .onPointClick((d) => (d.onClick ? d.onClick() : select(d.key)))
+    .pointsMerge(false).pointsTransitionDuration(0)
+    .pointLabel((d) => d.label)
+    .onPointClick((d) => d.onClick())
+    .onPointHover((d) => { pointer.over = d; pointer.stale = true; })
+    .onArcHover((d) => { pointer.over = d; pointer.stale = true; })
+    .onLabelHover((d) => { pointer.over = d; pointer.stale = true; })
     .ringColor((d) => (t) => `rgba(${d.rgb},${(1 - t) * d.a})`)
     .ringMaxRadius('maxR').ringPropagationSpeed('speed').ringRepeatPeriod('period').ringAltitude(0.004)
     .arcStartLat('sLat').arcStartLng('sLng').arcEndLat('eLat').arcEndLng('eLng')
     .arcColor((d) => d.colors ?? [`rgba(${d.rgb},0.05)`, `rgba(${d.rgb},0.95)`])
-    .arcStroke(0.9).arcDashLength((d) => d.dash ?? 0.45).arcDashGap((d) => d.gap ?? 0.25)
+    .arcCurveResolution(32).arcCircularResolution(4) // hover tests every triangle, every frame
+    .arcStroke(0.5).arcDashLength((d) => d.dash ?? 0.45).arcDashGap((d) => d.gap ?? 0.25)
     .arcDashInitialGap((d) => d.initialGap ?? Math.random()).arcDashAnimateTime((d) => (reduceMotion ? 0 : d.animate ?? 2600))
     .arcAltitude((d) => d.alt ?? null).arcAltitudeAutoScale(0.45)
     .arcLabel((d) => d.label ?? `<div class="tt arc-tt" style="--c:${CATS[d.cat]?.color}">
       <span class="tag">${CATS[d.cat]?.label || ''}</span>
       <b>${esc(d.title || `${d.from} ↔ ${d.to}`)}</b>
       <span>${esc(d.from)} ↔ ${esc(d.to)} · click to open</span></div>`)
-    .onArcClick((d) => (d.onClick ? d.onClick() : openStory(d.home, d.id)))
+    .onArcClick((d) => (earth.labelAt(pointer.x, pointer.y) ? null : d.onClick ? d.onClick() : openStory(d.home, d.id)))
     .labelLat('lat').labelLng('lng').labelText(() => '').labelSize(0).labelDotRadius('rad').labelColor('color')
     .labelAltitude(0.003).labelResolution(1).labelsTransitionDuration(0)
     .labelLabel((d) => `<div class="tt"><b>${esc(d.icon)} ${esc(d.title)}</b><span>${esc(d.kind)} · NASA EONET</span></div>`)
@@ -377,10 +337,13 @@ function initGlobe() {
     .htmlElement((d) => (d.iss ? SP.issElement() : upMarkerElement(d)));
 
   world.renderer().setPixelRatio(Math.min(devicePixelRatio, SMALL ? 1.5 : 2));
+  world.scene().add(earth.group);
+  centerGlobe();
   world.pointOfView({ lat: 28, lng: -35, altitude: homeAlt() });
   $('#globe canvas')?.setAttribute('aria-hidden', 'true');
-  if (FLAT) listenForTaps($('#globe'));
+  listenToGlobe();
   const ctr = world.controls();
+  ctr.minDistance = SMALL ? 150 : 135; // any closer and the surface photo turns to blur
   ctr.autoRotate = autoRotateEnabled;
   ctr.autoRotateSpeed = 0.35;
   let idleTimer;
@@ -391,10 +354,11 @@ function initGlobe() {
   });
   addEventListener('resize', () => {
     world.width(innerWidth).height(innerHeight);
+    centerGlobe();
+    if (!narrow() && !S.sel) world.pointOfView({ altitude: homeAlt(S.mode === 'space') });
     // Widening past phone size drops the sheet layout; don't leave the globe paused behind it.
     if (!narrow() && sheetState() === 2) setSheet(1);
   });
-  setInterval(() => material.uniforms.sunDir.value.copy(toVec(...sunLatLng())), 60000);
 }
 
 function capColor(f) {
@@ -407,7 +371,13 @@ function capColor(f) {
   const a = 0.08 + 0.32 * heat + (f === S.hover ? 0.15 : 0);
   return `rgba(${hexRgb(CATS[st.cat].color)},${a.toFixed(3)})`;
 }
-const polyAlt = (f) => (f === S.hover || f.key === S.sel ? 0.018 : 0.006);
+function outlines() {
+  const pinned = S.mode === 'earth' ? S.pins : [];
+  const on = (f) => (f.key === S.sel ? { color: '#ffffff', width: 2.2 }
+    : pinned.includes(f.key) ? { color: '#ffd27a', width: 1.6 }
+      : f === S.hover ? { color: '#ffffff', width: 1.5, opacity: 0.7 } : null);
+  return polys.filter((f) => f.key && on(f)).map((f) => ({ f, ...on(f) }));
+}
 
 function polyLabel(f) {
   if (marketsOn()) return MK.label(f);
@@ -418,15 +388,16 @@ function polyLabel(f) {
   return `<div class="tt"><b>${flag(f.key)} ${esc(p.n)}</b><span>${line}</span></div>`;
 }
 
-function pins() {
+// Names for places with stories, busiest first. States wait until you're close enough to read them;
+// the United States hands over to its states at the same point.
+function placeNames() {
   const out = [];
-  for (const [k, st] of S.stats) {
-    const p = place(k);
-    if (!p || p.lat == null || k === 'c:USA') continue;
-    const norm = Math.sqrt(st.top / S.maxTop);
+  for (const [key, st] of S.stats) {
+    const p = place(key), us = key === 'c:USA', state = p?.t === 'state';
+    if (!p || p.t === 'space' || (p.lat == null && !us)) continue;
     out.push({
-      key: k, lat: p.lat, lng: p.lng, color: CATS[st.cat].color,
-      alt: 0.006 + 0.07 * norm, r: (p.t === 'state' ? 0.18 : 0.28) * (k === S.sel ? 1.7 : 1),
+      key, name: us ? 'United States' : p.n, lat: us ? 39.5 : p.lat, lng: us ? -98.5 : p.lng,
+      rank: st.top * (1 + Math.log(st.count + 1)), near: us ? 1.3 : 0, far: state ? 1.3 : 99, always: key === S.sel && !us,
     });
   }
   return out;
@@ -450,7 +421,7 @@ function rings() {
 }
 
 function arcs() {
-  if (!S.layers.arcs || FLAT) return [];
+  if (!S.layers.arcs || SMALL) return [];
   const all = (S.hits ? S.idx.days : selDays()).flatMap((d) => S.idx.arcs[d] || [])
     .filter(([, , c, , id]) => S.cats.has(c) && (!S.hits || S.hitIds.has(id)));
   const seen = new Set();
@@ -528,14 +499,15 @@ function render({ panel = true } = {}) {
   computeStats();
   const space = S.mode === 'space';
   document.body.classList.toggle('space-mode', space);
-  world.polygonCapColor(capColor).polygonStrokeColor(strokeColor).polygonAltitude(polyAlt);
-  paintOverlay();
-  // Space mode's launch pins need their own clicks, so only Earth pins merge.
-  if (FLAT) world.pointsMerge(!space);
+  earth.paint(capColor);
+  earth.outline(outlines());
+  earth.setLabels(space || marketsOn() ? [] : placeNames());
+  pointer.stale = true;
   if (space) SP.renderGlobe();
   else if (marketsOn()) world.pointsData([]).ringsData([]).arcsData([]).labelsData([]).hexBinPointsData([]).pathsData([]).htmlElementsData([]);
-  else world.pointsData(pins()).ringsData(rings()).arcsData(arcs()).labelsData(naturalEvents()).hexBinPointsData([]).pathsData([]).htmlElementsData(upMarkers());
-  material.uniforms.nightOn.value = S.layers.night ? 1 : 0;
+  else world.pointsData([]).ringsData(rings()).arcsData(arcs()).labelsData(naturalEvents()).hexBinPointsData([]).pathsData([]).htmlElementsData(upMarkers());
+  earth.uniforms.nightOn.value = S.layers.night ? 1 : 0;
+  earth.uniforms.cloudsOn.value = S.layers.clouds ? 1 : 0;
   const us = S.stats.get('c:USA');
   const usEl = $('#us-count');
   if (usEl) usEl.textContent = us ? us.count : '';
@@ -731,7 +703,7 @@ async function renderPanel() {
     announce(`${heading}, ${periodLabel()}`);
     body.innerHTML = `
       <div class="p-head"><h2>${heading}</h2>
-      <div class="sub"><b>${periodLabel()}</b> · ${S.idx.stories.toLocaleString()} stories this week from ${S.idx.outlets} trusted outlets. Click any country, state, or pin.</div>
+      <div class="sub"><b>${periodLabel()}</b> · ${S.idx.stories.toLocaleString()} stories this week from ${S.idx.outlets} trusted outlets. Click any country or state.</div>
       ${newSince ? `<div class="since"><span class="new">New</span> marks stories since your last visit (${timeLabel(newSince)})</div>` : ''}
       ${legend()}</div>
       ${pinned ? `<h3>Your places</h3><div class="pins">${pinned}</div>` : ''}
@@ -792,7 +764,7 @@ async function renderPanel() {
 function legend() {
   return `<details class="legend"><summary>How to read the globe ${ICON.chev}</summary><ul>
     <li><span class="lg lg-fill"></span>A country’s colour is its biggest story’s category; stronger colour means more coverage</li>
-    <li><span class="lg lg-pin"></span>Pin height shows how big the top story there is</li>
+    <li><span class="lg lg-name">Aa</span>Names mark the busiest places; zoom in for more. Click a name, or anywhere on a country or state, to open it</li>
     <li><span class="lg lg-ring"></span>Pulsing rings mark conflict and disaster hotspots</li>
     <li><span class="lg lg-quake"></span>Yellow rings are earthquakes of magnitude 4.5 and up</li>
     <li><span class="lg lg-arc"></span>An arc joins two places covered by the same story</li>
@@ -972,7 +944,7 @@ function select(key, { fly = true } = {}) {
     const p = place(key);
     const alt = key === 'c:USA' ? 1.15 : p.t === 'state' ? 0.75 : 1.5;
     const lat = key === 'c:USA' ? 38 : p.lat;
-    world.pointOfView({ lat: lat - (narrow() ? 8 * alt : 0), lng: p.lng + (innerWidth > 900 ? 12 * alt : 0), altitude: alt * (narrow() ? 1.3 : 1) }, motionMs(1200));
+    world.pointOfView({ lat: lat - (narrow() ? 8 * alt : 0), lng: p.lng, altitude: alt * (narrow() ? 1.3 : 1) }, motionMs(1200));
   }
   if (sheetState() === 0) setSheet(1);
   render();
@@ -1241,7 +1213,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
   else if (e.key.toLowerCase() === 'j') stepStory(1);
   else if (e.key.toLowerCase() === 'k') stepStory(-1);
-  else if (e.key.toLowerCase() === 'l' && S.mode === 'earth' && !FLAT) toggleLinks();
+  else if (e.key.toLowerCase() === 'l' && S.mode === 'earth' && !SMALL) toggleLinks();
   else if (e.key.toLowerCase() === 'm') toggleMarkets();
   else if (e.key.toLowerCase() === 'p' && S.sel) togglePin(S.sel);
 });
@@ -1338,6 +1310,11 @@ async function main() {
   $('#meta').textContent = `Updated ${gen.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${gen.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} · ${idx.stories.toLocaleString()} stories`;
 
   initGlobe();
+  // Shared borders once each. The U.S. is left to the finer state outlines.
+  const skip = (g) => g.id === '840' || g.properties.name === 'Antarctica';
+  earth.setPlaces(polys,
+    mesh(wt, wt.objects.countries, (a, b) => !skip(a) && !skip(b)).coordinates,
+    mesh(ut, ut.objects.states).coordinates);
   SP = createSpace({ world, S, esc, timeLabel, dayLabel, selDays, periodLabel, storyList, loadDay, polys, render, upcomingRows, liveUpcoming, applyFocus, announce, inertOthers, ICON });
   MK = createMarkets({ esc, place, flag, timeLabel, dayLabel, etDay, redraw: drawMarkets, ICON });
   MK.setData(mk);
@@ -1349,6 +1326,7 @@ async function main() {
   else if (savedPrefs?.view === 'space') setMode('space');
   else render();
   if (S.view && sheetState() === 0) setSheet(1);
+  centerGlobe(); // the rail has its real width now
   setTimeout(() => $('#loading').classList.add('done'), 600);
   loadLive();
   SP.load().then(() => { if (S.mode === 'earth' && !S.sel && !S.hits) renderPanel(); });
