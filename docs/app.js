@@ -1,8 +1,8 @@
 import Globe from 'globe.gl';
 import { feature, mesh } from 'topojson-client';
-import { createSpace } from './space.js?v=c26709a767';
-import { createMarkets } from './markets.js?v=c26709a767';
-import { createEarth } from './earth.js?v=c26709a767';
+import { createSpace } from './space.js?v=a8a786d4bb';
+import { createMarkets } from './markets.js?v=a8a786d4bb';
+import { createEarth } from './earth.js?v=a8a786d4bb';
 
 // Phones and small tablets get 2048px textures: the 4096px ones need ~130 MB of GPU memory,
 // enough for mobile Safari to kill the tab. The screen size doesn't change on rotation.
@@ -74,8 +74,6 @@ const USGS = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week
 const $ = (s, el = document) => el.querySelector(s);
 // Drawn icons for the interface chrome, so they match across platforms (emoji stay for flags and content).
 const ICON = {
-  play: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
-  pause: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z"/></svg>',
   close: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   link: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
   chev: '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
@@ -153,9 +151,10 @@ const S = {
   idx: null, day: null, sel: null,
   cats: new Set(savedCats()),
   layers: { ...DEFAULT_LAYERS, ...savedPrefs?.layers },
-  mode: 'earth', view: null, // view 'markets' swaps the Earth overview and globe tint for stock markets
+  mode: 'earth', view: null, // view 'markets' swaps the Earth overview and globe tint for stock markets; 'brief' for the catch-up
+  brief: null, // { list, i }: the catch-up's stories and the one on screen
   cache: new Map(), stats: new Map(), hover: null,
-  quakes: [], events: [], upcoming: [], upMarkers: [], play: null, panelToken: 0, pins: loadPins(),
+  quakes: [], events: [], upcoming: [], upMarkers: [], panelToken: 0, pins: loadPins(),
   q: '', hits: null, hitIds: null,
   loaded: new Set(), failedDays: new Set(), liveFailed: [],
   // Which rail lists are open. Categories start open where there's room for them.
@@ -168,6 +167,8 @@ let autoRotateEnabled = savedPrefs?.autoRotate ?? !reduceMotion;
 const selDays = () => (S.day === 'week' ? S.idx.days : [S.day]);
 const place = (k) => S.idx.places[k];
 const marketsOn = () => S.view === 'markets' && S.mode === 'earth' && !S.sel && !S.hits;
+const briefOn = () => S.view === 'brief' && S.mode === 'earth' && !S.sel && !S.hits;
+const briefStory = () => (briefOn() ? S.brief.list[S.brief.i] : null);
 const flag = (k) => { const p = place(k); return p?.f || (p?.t === 'state' ? '🇺🇸' : '📍'); };
 const dayLabel = (d, opts = { weekday: 'long', month: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
 const periodLabel = () => (S.day === 'week' ? 'Past 7 days' : S.day === todayET() ? `Today · ${dayLabel(S.day, { month: 'short', day: 'numeric' })}` : dayLabel(S.day));
@@ -350,7 +351,7 @@ function initGlobe() {
   $('#globe').addEventListener('pointerdown', () => {
     ctr.autoRotate = false;
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => { if (!S.sel && !S.play && autoRotateEnabled) ctr.autoRotate = true; }, 30000);
+    idleTimer = setTimeout(() => { if (!S.sel && S.view !== 'brief' && autoRotateEnabled) ctr.autoRotate = true; }, 30000);
   });
   addEventListener('resize', () => {
     world.width(innerWidth).height(innerHeight);
@@ -373,7 +374,8 @@ function capColor(f) {
 }
 function outlines() {
   const pinned = S.mode === 'earth' ? S.pins : [];
-  const on = (f) => (f.key === S.sel ? { color: '#ffffff', width: 2.2 }
+  const inBrief = briefStory()?.p || [];
+  const on = (f) => (f.key === S.sel || inBrief.includes(f.key) ? { color: '#ffffff', width: 2.2 }
     : pinned.includes(f.key) ? { color: '#ffd27a', width: 1.6 }
       : f === S.hover ? { color: '#ffffff', width: 1.5, opacity: 0.7 } : null);
   return polys.filter((f) => f.key && on(f)).map((f) => ({ f, ...on(f) }));
@@ -397,7 +399,7 @@ function placeNames() {
     if (!p || p.t === 'space' || (p.lat == null && !us)) continue;
     out.push({
       key, name: us ? 'United States' : p.n, lat: us ? 39.5 : p.lat, lng: us ? -98.5 : p.lng,
-      rank: st.top * (1 + Math.log(st.count + 1)), near: us ? 1.3 : 0, far: state ? 1.3 : 99, always: key === S.sel && !us,
+      rank: st.top * (1 + Math.log(st.count + 1)), near: us ? 1.3 : 0, far: state ? 1.3 : 99, always: (key === S.sel || !!briefStory()?.p.includes(key)) && !us,
     });
   }
   return out;
@@ -545,11 +547,6 @@ function renderChrome() {
   $('#layers-state').textContent = layersOn === Object.keys(layerSet).length ? '' : `${layersOn} of ${Object.keys(layerSet).length}`;
   syncRail();
   $('#days .day.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  const play = $('#play');
-  play.classList.toggle('on', !!S.play);
-  play.innerHTML = S.play ? ICON.pause : ICON.play;
-  play.setAttribute('aria-label', S.play ? 'Pause the week' : 'Play the week');
-  play.setAttribute('aria-pressed', !!S.play);
 }
 // Rail lists open and close like disclosures. On phones they drop down over the globe, so only one is open at a time.
 function syncRail() {
@@ -670,6 +667,7 @@ async function renderPanel() {
   const token = ++S.panelToken;
   const body = $('#panel-body');
   if (S.hits) { body.innerHTML = searchView(); body.scrollTop = 0; return; }
+  if (briefOn()) return renderBrief(body);
   const days = new Set(selDays());
   // Opening a place fetches its full day files; show where you're going while they load.
   if (S.sel && !daysLoaded(selDays())) {
@@ -678,7 +676,7 @@ async function renderPanel() {
       <h2>${flag(S.sel)} ${esc(S.sel === 'c:USA' ? 'United States' : p.n)}</h2></div><div class="loading-row">Loading stories…</div>`;
   }
   if (marketsOn() && !daysLoaded(selDays())) renderMarkets(null);
-  const stories = (S.sel || S.view ? (await Promise.all(selDays().map(loadDay))).flat() : (await loadTop()).filter((s) => days.has(s.d)))
+  const stories = (S.sel || marketsOn() ? (await Promise.all(selDays().map(loadDay))).flat() : (await loadTop()).filter((s) => days.has(s.d)))
     .filter((s) => S.cats.has(s.c) || marketsOn());
   if (token !== S.panelToken) return;
   const byRecency = (a, b) => (b.d > a.d ? 1 : b.d < a.d ? -1 : b.sc - a.sc);
@@ -697,6 +695,7 @@ async function renderPanel() {
     const quakes = S.quakes.filter((q) => selDays().includes(q.day) && q.mag >= 5.5).sort((a, b) => b.mag - a.mag).slice(0, 6);
     const ev = naturalEventsSummary();
     const soon = liveUpcoming();
+    const catchUp = briefCard(await loadTop());
     const pinned = await pinnedCards();
     if (token !== S.panelToken) return;
     const heading = S.day === 'week' ? 'The week on Earth' : 'What’s happening';
@@ -706,6 +705,7 @@ async function renderPanel() {
       <div class="sub"><b>${periodLabel()}</b> · ${S.idx.stories.toLocaleString()} stories this week from ${S.idx.outlets} trusted outlets. Click any country or state.</div>
       ${newSince ? `<div class="since"><span class="new">New</span> marks stories since your last visit (${timeLabel(newSince)})</div>` : ''}
       ${legend()}</div>
+      ${catchUp}
       ${pinned ? `<h3>Your places</h3><div class="pins">${pinned}</div>` : ''}
       <h3>Top stories</h3>${storyList(lead, false)}
       ${MK.strip()}
@@ -719,6 +719,8 @@ async function renderPanel() {
       ${ev ? `<h3>Natural events</h3>${ev}` : ''}
       ${S.liveFailed.length ? `<div class="note-line">${S.liveFailed.join(' and ')} couldn’t be reached just now, so ${S.liveFailed.length === 1 ? 'that layer is' : 'those layers are'} empty. They’ll load on your next visit.</div>` : ''}
       <div class="foot">Sources: AP, Reuters, BBC, NPR, PBS, The Guardian, Al Jazeera, DW, France 24, UN News, ESPN, NASA, and vetted state outlets. Stories are clustered across outlets and ranked by how many trusted sources cover them. Live layers from USGS and NASA EONET. College sports limited to AP Top 25 football and men’s basketball (via ESPN). Coming up: Wikipedia’s election and sports calendars and NASA eclipse predictions.<br>Updated ${new Date(S.idx.generated).toLocaleString()}.</div>`;
+    // Done was just pressed: keep keyboard focus in the panel instead of dropping it to the page.
+    if (S.brief?.closed) { S.brief.closed = false; body.querySelector('.brief-card')?.focus({ preventScroll: true }); }
     return;
   }
 
@@ -746,7 +748,7 @@ async function renderPanel() {
   body.innerHTML = `
     <div class="p-head">
       <div class="p-top">
-        ${p.t === 'state' ? '<button class="back" data-place="c:USA">← U.S. National</button>' : `<button class="back" data-action="overview">← ${S.view ? 'Markets' : 'Overview'}</button>`}
+        ${p.t === 'state' ? '<button class="back" data-place="c:USA">← U.S. National</button>' : `<button class="back" data-action="overview">← ${S.view === 'markets' ? 'Markets' : S.view === 'brief' ? 'Briefing' : 'Overview'}</button>`}
         <span class="p-actions">${pinButton(k)}<button class="close" data-action="overview" aria-label="Close">${ICON.close}</button></span>
       </div>
       <h2>${flag(k)} ${esc(name)}</h2>
@@ -759,6 +761,81 @@ async function renderPanel() {
     ${gamesBlock}`;
   body.scrollTop = 0;
   applyFocus(body);
+}
+
+// ---------- Catch me up ----------
+// The biggest stories since your last visit, one at a time, with the globe turning to each. It only
+// moves when you press Next. A first visit, or one with nothing new, gets the latest day instead.
+const BRIEF_KEY = 'wp.brief';
+const BRIEF_MAX = 7;
+const briefDone = () => { try { return localStorage.getItem(BRIEF_KEY) === S.idx.generated; } catch { return false; } };
+function briefPick(top) {
+  const ranked = top.filter((s) => S.cats.has(s.c)).sort((a, b) => b.sc - a.sc || b.ns - a.ns);
+  const fresh = ranked.filter(isNew);
+  const list = [], used = new Map();
+  for (const s of dedupe(fresh.length ? fresh : ranked.filter((x) => x.d === S.idx.days.at(-1)))) {
+    // Follow-ups on one event share a category and places but not a headline, so take only the biggest.
+    const key = `${s.c}|${[...s.p].sort()}`, n = used.get(key) || 0;
+    if (n >= (key.endsWith('|c:USA') ? 2 : 1)) continue;
+    used.set(key, n + 1);
+    if (list.push(s) === BRIEF_MAX) break;
+  }
+  return { list, since: fresh.length ? newSince : null };
+}
+const briefSince = (since) => (!since ? `from ${S.idx.days.at(-1) === todayET() ? 'today' : dayLabel(S.idx.days.at(-1))}`
+  : etDay(since) < S.idx.days[0] ? 'from the past week' : `since your last visit, ${timeLabel(since)}`);
+const briefCount = (n) => (n === 1 ? 'The biggest story' : `The ${n} biggest stories`);
+function briefCard(top) {
+  const { list, since } = briefPick(top);
+  if (!list.length) return '';
+  const done = briefDone();
+  return `<button class="brief-card ${done ? 'done' : ''}" data-brief="open" title="Catch me up (B)">
+    <span><b>${done ? 'You’re caught up' : 'Catch me up'}</b><small>${done ? 'Go through the biggest stories again' : `${briefCount(list.length)} ${briefSince(since)}`}</small></span>${ICON.chev}</button>`;
+}
+async function openBrief() {
+  const pick = briefPick(await loadTop());
+  if (!pick.list.length) return;
+  if (S.hits) clearSearch();
+  if (S.mode === 'space') { S.mode = 'earth'; SP.exit(); }
+  S.sel = null;
+  S.view = 'brief';
+  S.brief = { ...pick, i: 0 };
+  world.controls().autoRotate = false;
+  if (sheetState() === 0) setSheet(1);
+  showBrief();
+  $('#panel-body [data-brief="1"]')?.focus({ preventScroll: true });
+}
+function showBrief() {
+  const home = briefStory().p.find((k) => place(k)?.lat != null || k === 'c:USA');
+  if (home) flyTo(home, 1.15); else world.pointOfView({ altitude: homeAlt() }, motionMs(1200));
+  render();
+}
+// Arrow keys stop at the last story; only the Done button closes the briefing.
+function stepBrief(dir, fromKey = false) {
+  const { list, i } = S.brief;
+  if (i + dir < 0 || (fromKey && i + dir >= list.length)) return;
+  if (i + dir >= list.length) {
+    S.brief.closed = true;
+    return overview();
+  }
+  S.brief.i = i + dir;
+  showBrief();
+}
+function renderBrief(body) {
+  const { list, i, since } = S.brief, last = i === list.length - 1;
+  if (last) { try { localStorage.setItem(BRIEF_KEY, S.idx.generated); } catch {} }
+  const held = body.contains(document.activeElement) && document.activeElement.dataset.brief;
+  body.innerHTML = `
+    <div class="p-head brief-head">
+      <div class="p-top"><h2>Catch me up</h2><button class="close" data-action="overview" aria-label="Close the briefing">${ICON.close}</button></div>
+      <div class="sub">${briefCount(list.length)} ${briefSince(since)}</div>
+      <div class="brief-bar" aria-hidden="true">${list.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="brief-nav"><button data-brief="-1" ${i ? '' : 'disabled'}>Previous</button><span>${i + 1} of ${list.length}</span><button class="go-next" data-brief="1">${last ? 'Done' : 'Next'}</button></div>
+    </div>
+    ${card(list[i])}`;
+  body.scrollTop = 0;
+  if (held) (body.querySelector(`[data-brief="${held}"]:not(:disabled)`) || body.querySelector('[data-brief="1"]')).focus({ preventScroll: true });
+  announce(`Story ${i + 1} of ${list.length}: ${list[i].t}`);
 }
 
 function legend() {
@@ -899,8 +976,7 @@ function togglePin(k) {
   S.pins = S.pins.includes(k) ? S.pins.filter((x) => x !== k) : [...S.pins, k];
   try { localStorage.setItem(PINS_KEY, JSON.stringify(S.pins)); } catch {}
   document.querySelectorAll(`[data-pin="${k}"]`).forEach((b) => { b.outerHTML = pinButton(k); });
-  world.polygonStrokeColor(strokeColor);
-  paintOverlay();
+  earth.outline(outlines());
 }
 // One card per pinned place for the selected period: story count, how many are new since the last
 // visit, and the top headline. Needs the full day files, so they only load for people who pin.
@@ -933,6 +1009,11 @@ function naturalEventsSummary() {
 }
 
 // ---------- Interaction ----------
+function flyTo(key, zoomOut = 1) {
+  const p = place(key), us = key === 'c:USA';
+  const alt = (us ? 1.15 : p.t === 'state' ? 0.75 : 1.5) * zoomOut;
+  world.pointOfView({ lat: (us ? 38 : p.lat) - (narrow() ? 8 * alt : 0), lng: us ? -98.5 : p.lng, altitude: alt * (narrow() ? 1.3 : 1) }, motionMs(1200));
+}
 function select(key, { fly = true } = {}) {
   if (!place(key)) return;
   if (place(key).t === 'space') return setMode('space');
@@ -940,20 +1021,16 @@ function select(key, { fly = true } = {}) {
   if (S.mode === 'space') { S.mode = 'earth'; SP.exit(); }
   S.sel = key;
   world.controls().autoRotate = false;
-  if (fly) {
-    const p = place(key);
-    const alt = key === 'c:USA' ? 1.15 : p.t === 'state' ? 0.75 : 1.5;
-    const lat = key === 'c:USA' ? 38 : p.lat;
-    world.pointOfView({ lat: lat - (narrow() ? 8 * alt : 0), lng: p.lng, altitude: alt * (narrow() ? 1.3 : 1) }, motionMs(1200));
-  }
+  if (fly) flyTo(key);
   if (sheetState() === 0) setSheet(1);
   render();
 }
 
-// Steps back one level: a place opened from Markets returns to Markets, then to the overview.
+// Steps back one level: a place opened from Markets or the briefing returns there, then to the overview.
 function overview() {
   if (S.sel) S.sel = null; else S.view = null;
   $('#panel-body').scrollTop = 0;
+  if (briefOn()) return showBrief();
   world.pointOfView({ altitude: homeAlt() }, motionMs(1000));
   render();
 }
@@ -999,27 +1076,15 @@ function setMode(mode) {
 }
 
 function setDay(d) {
+  if (S.view === 'brief') S.view = null; // the briefing spans days, so picking one leaves it
   S.day = d;
   render();
-}
-
-function togglePlay() {
-  if (S.play) { clearInterval(S.play); S.play = null; renderChrome(); return; }
-  const days = S.idx.days;
-  let i = S.day === 'week' || S.day === days.at(-1) ? 0 : days.indexOf(S.day) + 1;
-  const step = () => {
-    setDay(days[i]);
-    i++;
-    if (i >= days.length) { clearInterval(S.play); S.play = null; renderChrome(); }
-  };
-  S.play = setInterval(step, 2400);
-  step();
 }
 
 document.addEventListener('click', (e) => {
   // Tapping outside an open rail list on a phone closes it.
   if (narrow() && !e.target.closest('.rail-box') && (S.ui.cats || S.ui.layers)) { S.ui.cats = S.ui.layers = false; syncRail(); }
-  const t = e.target.closest('[data-day],[data-cat],[data-layer],[data-place],[data-action],[data-mode],[data-sp],[data-share],[data-pin],[data-league],[data-mk],#mk-nav,#play,#keys-btn,#settings-btn,#grip,#cats-btn,#layers-btn');
+  const t = e.target.closest('[data-day],[data-cat],[data-layer],[data-place],[data-action],[data-mode],[data-sp],[data-share],[data-pin],[data-league],[data-mk],[data-brief],#mk-nav,#keys-btn,#settings-btn,#grip,#cats-btn,#layers-btn');
   if (!t) return;
   if (t.dataset.action === 'retry') return location.reload();
   if (t.id === 'cats-btn') return toggleRail('cats');
@@ -1027,15 +1092,15 @@ document.addEventListener('click', (e) => {
   if (t.dataset.share) return shareStory(t);
   if (t.dataset.pin) return togglePin(t.dataset.pin);
   if (t.dataset.league) return pickLeague(t);
-  if (t.id === 'play') return togglePlay();
   if (t.id === 'keys-btn') return showKeys(true);
   if (t.id === 'settings-btn') return showSettings(true);
   if (!S.idx) return; // data still loading
   if (t.id === 'mk-nav' || t.dataset.mk === 'open') return toggleMarkets();
   if (t.dataset.mk) return MK.handle(t.dataset.mk);
+  if (t.dataset.brief) return t.dataset.brief === 'open' ? openBrief() : stepBrief(+t.dataset.brief);
   if (t.dataset.layer === 'arcs') return toggleLinks();
   if (t.id === 'grip') return;
-  if (t.dataset.day) { if (S.play) togglePlay(); return setDay(t.dataset.day); }
+  if (t.dataset.day) return setDay(t.dataset.day);
   if (t.dataset.cat) {
     const c = t.dataset.cat;
     if (e.detail === 2) { S.cats = new Set([c]); } else if (S.cats.has(c)) { S.cats.delete(c); } else { S.cats.add(c); }
@@ -1123,7 +1188,6 @@ function renderSettings() {
     : '<span class="settings-note">Open a country or state and press ☆ Pin (or P) to keep it at the top of the overview.</span>';
 }
 function resetSettings() {
-  if (S.play) togglePlay();
   if (S.mode === 'space') setMode('earth');
   S.cats = new Set(Object.keys(CATS));
   S.layers = { ...DEFAULT_LAYERS };
@@ -1138,7 +1202,7 @@ $('#settings').addEventListener('click', (e) => {
   const viewBtn = e.target.closest('#set-view button');
   if (viewBtn) { setMode(viewBtn.dataset.val); persistPrefs(); return renderSettings(); }
   const perBtn = e.target.closest('#set-period button');
-  if (perBtn) { if (S.play) togglePlay(); setDay(perBtn.dataset.val === 'week' ? 'week' : S.idx.days.at(-1)); persistPrefs(); return renderSettings(); }
+  if (perBtn) { setDay(perBtn.dataset.val === 'week' ? 'week' : S.idx.days.at(-1)); persistPrefs(); return renderSettings(); }
   const catBtn = e.target.closest('[data-set-cat]');
   if (catBtn) {
     const k = catBtn.dataset.setCat;
@@ -1182,7 +1246,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   // The day buttons keep the arrow keys, since stepping through days is what they're for.
-  const ownArrows = e.key.startsWith('Arrow') && e.target.closest?.('.timeline');
+  const ownArrows = e.key.startsWith('Arrow') && e.target.closest?.('.timeline,.brief-nav');
   if (OWN_KEYS.has(e.key) && !ownArrows && e.target.closest?.('button,a,summary,[role=button],[tabindex]')) return;
   // "?" is Shift + / on US keyboards; some keyboards/browsers report key "/" with shiftKey instead.
   const isHelpKey = e.key === '?' || (e.shiftKey && (e.key === '/' || e.code === 'Slash'));
@@ -1204,17 +1268,18 @@ document.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'd' && S.mode === 'space') { SP.handle('disc'); return; }
   const days = [...S.idx.days, 'week'];
   const i = days.indexOf(S.day);
-  if (e.key === 'ArrowLeft' && i > 0) setDay(days[i - 1]);
+  if (briefOn() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepBrief(e.key === 'ArrowLeft' ? -1 : 1, true); }
+  else if (e.key === 'ArrowLeft' && i > 0) setDay(days[i - 1]);
   else if (e.key === 'ArrowRight' && i < days.length - 1) setDay(days[i + 1]);
   else if (e.key === 'Escape' && narrow() && (S.ui.cats || S.ui.layers)) { S.ui.cats = S.ui.layers = false; syncRail(); }
   else if (e.key === 'Escape' && S.hits) { clearSearch(); render(); }
   else if (e.key === 'Escape' && S.mode === 'space') setMode('earth');
   else if (e.key === 'Escape' && (S.sel || S.view)) overview();
-  else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
   else if (e.key.toLowerCase() === 'j') stepStory(1);
   else if (e.key.toLowerCase() === 'k') stepStory(-1);
   else if (e.key.toLowerCase() === 'l' && S.mode === 'earth' && !SMALL) toggleLinks();
   else if (e.key.toLowerCase() === 'm') toggleMarkets();
+  else if (e.key.toLowerCase() === 'b') { if (briefOn()) overview(); else openBrief(); }
   else if (e.key.toLowerCase() === 'p' && S.sel) togglePin(S.sel);
 });
 
@@ -1223,7 +1288,7 @@ function writeHash() {
   if (S.day !== S.idx.days.at(-1)) h.set('day', S.day);
   if (S.sel) h.set('place', S.sel);
   if (S.mode === 'space') h.set('mode', 'space');
-  if (S.view && !S.sel) h.set('view', S.view);
+  if (S.view === 'markets' && !S.sel) h.set('view', S.view);
   history.replaceState(null, '', h.toString() ? `#${h}` : location.pathname);
 }
 function readHash() {
@@ -1264,7 +1329,7 @@ async function loadLive() {
     }
   }
   // Quakes and fires only feed the Earth overview; re-rendering any other panel would just reset its scroll.
-  render({ panel: !S.sel && S.mode === 'earth' });
+  render({ panel: !S.sel && S.mode === 'earth' && S.view !== 'brief' });
 }
 
 
@@ -1329,7 +1394,7 @@ async function main() {
   centerGlobe(); // the rail has its real width now
   setTimeout(() => $('#loading').classList.add('done'), 600);
   loadLive();
-  SP.load().then(() => { if (S.mode === 'earth' && !S.sel && !S.hits) renderPanel(); });
+  SP.load().then(() => { if (S.mode === 'earth' && !S.sel && !S.hits && S.view !== 'brief') renderPanel(); });
 }
 
 main().catch((err) => {

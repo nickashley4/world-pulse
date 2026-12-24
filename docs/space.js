@@ -1,7 +1,7 @@
 // Space mode: live ISS orbit, launches, aurora forecast, APOD, asteroid flybys, the Sun, space news.
 import * as satellite from 'satellite.js';
 import { geoContains } from 'd3-geo';
-import { createDiscoveries } from './discoveries.js?v=c26709a767';
+import { createDiscoveries } from './discoveries.js?v=a8a786d4bb';
 
 const ISS_ALT = 0.066; // ~420 km in globe radii
 const STATUS = {
